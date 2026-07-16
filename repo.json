@@ -3,7 +3,7 @@
     "Author": "The Eorzean Librarian Team",
     "Name": "Eorzean Ledger - Mentor Tracker",
     "InternalName": "EorzeanMentorTracker",
-    "AssemblyVersion": "0.0.0.6",
+    "AssemblyVersion": "0.0.0.1",
     "Description": "Detects when you queue and clear Duty Roulette: Mentor, times your run, counts commendations received, and submits it to your Eorzean Ledger (Mentor Ledger) account. Also offers a one-time import of runs cleared before you installed the plugin.",
     "Punchline": "Automatically logs your Mentor Roulette clears to Eorzean Ledger.",
     "RepoUrl": "https://codeberg.org/TheEorzeanLibrarian/eorzean-mentor-plugin",
@@ -16,8 +16,8 @@
     ],
     "DalamudApiLevel": 15,
     "IconUrl": "https://codeberg.org/TheEorzeanLibrarian/eorzean-mentor-plugin/raw/branch/main/Data/icon.png",
-    "DownloadLinkInstall": "https://codeberg.org/TheEorzeanLibrarian/eorzean-mentor-plugin/releases/download/v0.0.0.6/EorzeanMentorTracker.zip",
-    "DownloadLinkTesting": "https://codeberg.org/TheEorzeanLibrarian/eorzean-mentor-plugin/releases/download/v0.0.0.6/EorzeanMentorTracker.zip",
-    "DownloadLinkUpdate": "https://codeberg.org/TheEorzeanLibrarian/eorzean-mentor-plugin/releases/download/v0.0.0.6/EorzeanMentorTracker.zip"
+    "DownloadLinkInstall": "https://codeberg.org/TheEorzeanLibrarian/eorzean-mentor-plugin/releases/download/v0.0.0.1/EorzeanMentorTracker.zip",
+    "DownloadLinkTesting": "https://codeberg.org/TheEorzeanLibrarian/eorzean-mentor-plugin/releases/download/v0.0.0.1/EorzeanMentorTracker.zip",
+    "DownloadLinkUpdate": "https://codeberg.org/TheEorzeanLibrarian/eorzean-mentor-plugin/releases/download/v0.0.0.1/EorzeanMentorTracker.zip"
   }
 ]
