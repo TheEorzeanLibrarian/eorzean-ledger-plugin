@@ -1,0 +1,30 @@
+using Dalamud.Configuration;
+using System;
+
+namespace EorzeanMentorTracker;
+
+[Serializable]
+public class Configuration : IPluginConfiguration
+{
+    /// <summary>Default API URL for normal installs. Only the Dev tab can override it.</summary>
+    public const string ProductionApiBaseUrl = "https://eorzeanledger.com/api";
+
+    public int Version { get; set; } = 1;
+
+    public string ApiBaseUrl { get; set; } = ProductionApiBaseUrl;
+
+    /// <summary>The plugin access token minted from the website's Settings page.</summary>
+    public string? PluginToken { get; set; }
+
+    /// <summary>Display-only, filled in once the token is verified against the API.</summary>
+    public string? LinkedCharacterName { get; set; }
+
+    public bool BaselineSet { get; set; }
+
+    public bool EnableTracking { get; set; } = true;
+
+    /// <summary>Dev-only: tracks whatever duty starts next, roulette or not, so a quick Guildhest can stand in for a real Mentor pop during testing. Leave off outside development; it submits non-Mentor runs.</summary>
+    public bool DevModeTrackAnyDuty { get; set; }
+
+    public void Save() => Plugin.PluginInterface.SavePluginConfig(this);
+}

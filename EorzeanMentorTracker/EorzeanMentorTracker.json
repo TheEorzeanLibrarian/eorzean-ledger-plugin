@@ -1,0 +1,13 @@
+{
+  "Author": "The Eorzean Librarian Team",
+  "Name": "Eorzean Ledger - Mentor Tracker",
+  "Punchline": "Automatically logs your Mentor Roulette clears to Eorzean Ledger.",
+  "Description": "Detects when you queue and clear Duty Roulette: Mentor, times your run, counts commendations received, and submits it to your Eorzean Ledger (Mentor Ledger) account. Also offers a one-time import of runs cleared before you installed the plugin.",
+  "ApplicableVersion": "any",
+  "Tags": [
+    "mentor",
+    "roulette",
+    "tracker",
+    "eorzean ledger"
+  ]
+}
