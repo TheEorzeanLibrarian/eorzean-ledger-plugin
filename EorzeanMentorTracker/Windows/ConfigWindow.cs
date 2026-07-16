@@ -1,0 +1,220 @@
+using System;
+using System.Numerics;
+using System.Threading.Tasks;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Windowing;
+using EorzeanMentorTracker.Services;
+
+namespace EorzeanMentorTracker.Windows;
+
+public class ConfigWindow : Window, IDisposable
+{
+    private const string DevApiBaseUrl = "http://localhost:6011/api";
+
+    private readonly Plugin plugin;
+    private readonly ApiClient apiClient;
+    private readonly BaselineImportService baselineImportService;
+
+    private string tokenInput;
+    private string verifyStatus = string.Empty;
+    private bool verifyInProgress;
+
+    private int baselineInput;
+    private string baselineStatus = string.Empty;
+    private bool baselineInProgress;
+
+    public ConfigWindow(Plugin plugin, ApiClient apiClient, BaselineImportService baselineImportService)
+        : base("Eorzean Ledger - Mentor Tracker - Settings###EorzeanMentorTrackerConfig")
+    {
+        this.plugin = plugin;
+        this.apiClient = apiClient;
+        this.baselineImportService = baselineImportService;
+
+        Size = new Vector2(420, 420);
+        SizeCondition = ImGuiCond.FirstUseEver;
+
+        tokenInput = Plugin.Configuration.PluginToken ?? string.Empty;
+    }
+
+    public void Dispose() { }
+
+    public override void Draw()
+    {
+        if (!ImGui.BeginTabBar("EorzeanMentorTrackerConfigTabs"))
+            return;
+
+        if (ImGui.BeginTabItem("General"))
+        {
+            DrawGeneralTab();
+            ImGui.EndTabItem();
+        }
+
+        // Only Dev Plugin Location builds hit this; regular installs never see the tab.
+        if (Plugin.IsDevInstall && ImGui.BeginTabItem("Dev"))
+        {
+            DrawDevTab();
+            ImGui.EndTabItem();
+        }
+
+        ImGui.EndTabBar();
+    }
+
+    private void DrawGeneralTab()
+    {
+        ImGui.TextWrapped("Visit https://eorzeanledger.com/, go to Settings > Plugins, and " +
+                           "generate (or regenerate) your plugin token there. Paste it below.");
+        ImGui.Spacing();
+
+        ImGui.SetNextItemWidth(-1);
+        if (ImGui.InputText("Plugin Token", ref tokenInput, 256, ImGuiInputTextFlags.Password))
+        {
+            Plugin.Configuration.PluginToken = tokenInput;
+            Plugin.Configuration.Save();
+        }
+
+        if (ImGui.Button("Verify connection") && !verifyInProgress)
+        {
+            verifyInProgress = true;
+            verifyStatus = "Checking...";
+            _ = VerifyAsync();
+        }
+
+        if (!string.IsNullOrEmpty(verifyStatus))
+        {
+            ImGui.SameLine();
+            ImGui.TextUnformatted(verifyStatus);
+        }
+
+        ImGui.Spacing();
+        var enableTracking = Plugin.Configuration.EnableTracking;
+        if (ImGui.Checkbox("Enable automatic tracking", ref enableTracking))
+        {
+            Plugin.Configuration.EnableTracking = enableTracking;
+            Plugin.Configuration.Save();
+        }
+
+        ImGui.Separator();
+        ImGui.TextWrapped("One-time baseline: how many Mentor Roulette runs you'd already cleared " +
+                           "before installing this plugin. This is only ever submitted once.");
+
+        if (Plugin.Configuration.BaselineSet)
+        {
+            ImGui.TextColored(new Vector4(0.4f, 0.9f, 0.4f, 1f), "Baseline already set for this character.");
+        }
+        else
+        {
+            if (ImGui.Button("Try to read from achievements") && !baselineInProgress)
+            {
+                baselineInProgress = true;
+                baselineStatus = "Reading achievement progress (this can take a few seconds)...";
+                _ = AutoDetectBaselineAsync();
+            }
+
+            ImGui.SetNextItemWidth(120);
+            ImGui.InputInt("Clears already done", ref baselineInput);
+            if (baselineInput < 0)
+                baselineInput = 0;
+
+            if (ImGui.Button("Submit baseline") && !baselineInProgress)
+            {
+                baselineInProgress = true;
+                baselineStatus = "Submitting...";
+                _ = SubmitBaselineAsync(baselineInput);
+            }
+
+            if (!string.IsNullOrEmpty(baselineStatus))
+                ImGui.TextWrapped(baselineStatus);
+        }
+    }
+
+    private void DrawDevTab()
+    {
+        ImGui.TextColored(new Vector4(0.95f, 0.25f, 0.25f, 1f),
+            "NEVER USE THIS IF YOU ARE NOT A DEVELOPER OF THIS PLUGIN!");
+        ImGui.TextWrapped("This tab only exists because Dalamud loaded this build from a Dev " +
+                           "Plugin Location. It won't appear for anyone who installed the plugin " +
+                           "normally.");
+        ImGui.Spacing();
+
+        if (ImGui.Button("Use local dev server"))
+        {
+            Plugin.Configuration.ApiBaseUrl = DevApiBaseUrl;
+            Plugin.Configuration.Save();
+        }
+        ImGui.SameLine();
+        ImGui.TextUnformatted(DevApiBaseUrl);
+        ImGui.TextWrapped("Sets the plugin's API base URL to the local eorzean-ledger " +
+                           "docker-compose backend. You'll still need to paste a plugin token " +
+                           "minted from that local instance.");
+
+        if (ImGui.Button("Use production server"))
+        {
+            Plugin.Configuration.ApiBaseUrl = Configuration.ProductionApiBaseUrl;
+            Plugin.Configuration.Save();
+        }
+
+        ImGui.Separator();
+        ImGui.TextWrapped("Queueing the real Mentor Roulette repeatedly to test is slow. With this " +
+                           "on, the very next duty you start - a Guildhest works great, it's fast - " +
+                           "is tracked and submitted as if it came from Mentor Roulette, regardless " +
+                           "of how you actually queued it. Leave this off during normal play.");
+        var devMode = Plugin.Configuration.DevModeTrackAnyDuty;
+        if (ImGui.Checkbox("Dev mode: track the next duty regardless of roulette", ref devMode))
+        {
+            Plugin.Configuration.DevModeTrackAnyDuty = devMode;
+            Plugin.Configuration.Save();
+        }
+    }
+
+    private async Task VerifyAsync()
+    {
+        var (success, me, error) = await apiClient.VerifyTokenAsync();
+        if (success && me != null)
+        {
+            Plugin.Configuration.LinkedCharacterName = me.CharacterName;
+            Plugin.Configuration.BaselineSet = me.BaselineSet;
+            Plugin.Configuration.Save();
+            verifyStatus = $"Connected as {me.CharacterName}.";
+        }
+        else
+        {
+            verifyStatus = $"Failed: {error}";
+        }
+
+        verifyInProgress = false;
+    }
+
+    private async Task AutoDetectBaselineAsync()
+    {
+        var detected = await baselineImportService.TryAutoDetectAsync();
+        if (detected.HasValue)
+        {
+            baselineInput = detected.Value;
+            baselineStatus = $"Read {detected.Value} clears from your achievement progress. " +
+                              "Adjust if it looks wrong, then Submit.";
+        }
+        else
+        {
+            baselineStatus = "Couldn't read it automatically - enter your count manually below.";
+        }
+
+        baselineInProgress = false;
+    }
+
+    private async Task SubmitBaselineAsync(int clears)
+    {
+        var (success, error) = await apiClient.SubmitBaselineAsync(clears);
+        if (success)
+        {
+            Plugin.Configuration.BaselineSet = true;
+            Plugin.Configuration.Save();
+            baselineStatus = "Baseline submitted.";
+        }
+        else
+        {
+            baselineStatus = $"Failed: {error}";
+        }
+
+        baselineInProgress = false;
+    }
+}
