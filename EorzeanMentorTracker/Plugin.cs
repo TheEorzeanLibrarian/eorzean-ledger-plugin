@@ -17,11 +17,12 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IDutyState DutyState { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
+    [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
-    private const string CommandName = "/eorzeanmentor";
-    private const string CommandNameShort = "/em";
+    private const string CommandName = "/eorzeanledger";
+    private const string CommandNameShort = "/el";
 
     public static Configuration Configuration { get; private set; } = null!;
 
@@ -39,6 +40,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MountSyncService mountSyncService;
     private readonly AchievementSyncService achievementSyncService;
     private readonly MsqSyncService msqSyncService;
+    private readonly WebsiteSettingsService websiteSettingsService;
 
     public Plugin()
     {
@@ -57,9 +59,10 @@ public sealed class Plugin : IDalamudPlugin
         mountSyncService = new MountSyncService(apiClient);
         achievementSyncService = new AchievementSyncService(apiClient);
         msqSyncService = new MsqSyncService(apiClient);
+        websiteSettingsService = new WebsiteSettingsService(apiClient, msqSyncService);
 
         configWindow = new ConfigWindow(this, apiClient, baselineImportService);
-        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService);
+        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService);
 
         WindowSystem.AddWindow(configWindow);
         WindowSystem.AddWindow(mainWindow);
@@ -70,7 +73,7 @@ public sealed class Plugin : IDalamudPlugin
         });
         CommandManager.AddHandler(CommandNameShort, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Opens the Eorzean Ledger status window. (short for /eorzeanmentor)",
+            HelpMessage = "Opens the Eorzean Ledger status window. (short for /eorzeanledger)",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
