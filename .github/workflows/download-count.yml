@@ -1,0 +1,44 @@
+name: Download count
+
+# Dalamud shows repo.json's DownloadCount for custom repos; nobody fills it in for us.
+on:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: repo-json
+  cancel-in-progress: false
+
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write total release downloads into repo.json
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          # Counts every zip download, so installs and updates both add to it.
+          TOTAL=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[].assets[].download_count' | awk '{s+=$1} END {print s+0}')
+          echo "Total downloads: $TOTAL"
+          API="repos/${GITHUB_REPOSITORY}/contents/repo.json"
+          gh api "$API?ref=main" -H "Accept: application/vnd.github.raw" > repo.main.json
+          jq --argjson n "$TOTAL" 'map(.DownloadCount = $n)' repo.main.json > repo.new.json
+          if cmp -s repo.main.json repo.new.json; then
+            echo "repo.json unchanged"
+            exit 0
+          fi
+          # Commits made through the API are signed by GitHub.
+          gh api -X PUT "$API" \
+            -f message="chore: update download count to ${TOTAL}" \
+            -f content="$(base64 -w0 repo.new.json)" \
+            -f sha="$(gh api "$API?ref=main" -q .sha)" \
+            -f branch=main
