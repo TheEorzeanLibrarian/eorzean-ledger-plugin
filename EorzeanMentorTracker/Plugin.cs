@@ -22,6 +22,7 @@ public sealed class Plugin : IDalamudPlugin
 
     private const string CommandName = "/eorzeanmentor";
     private const string CommandNameShort = "/em";
+    private const string NewRepoUrl = "https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-mentor-plugin/main/repo.json";
 
     public static Configuration Configuration { get; private set; } = null!;
 
@@ -71,6 +72,13 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
         PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
 
+        if (PluginInterface.SourceRepository.Contains("codeberg.org", System.StringComparison.OrdinalIgnoreCase))
+        {
+            ClientState.Login += ShowRepoMovedNotice;
+            if (ClientState.IsLoggedIn)
+                ShowRepoMovedNotice();
+        }
+
         // Retry anything that failed to submit last session.
         _ = apiClient.FlushQueueAsync();
     }
@@ -91,7 +99,14 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.RemoveHandler(CommandName);
         CommandManager.RemoveHandler(CommandNameShort);
+        ClientState.Login -= ShowRepoMovedNotice;
     }
+
+    // Codeberg repo is retired; installs from it stop getting updates once it is deleted.
+    private static void ShowRepoMovedNotice() =>
+        ChatGui.PrintError(
+            "[Mentor Tracker] This plugin moved to GitHub. In /xlsettings > Experimental, replace the Codeberg " +
+            $"custom repository with {NewRepoUrl}, then reinstall the plugin to keep getting updates.");
 
     private void OnCommand(string command, string args) => mainWindow.Toggle();
 
