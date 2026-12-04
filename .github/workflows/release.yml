@@ -46,6 +46,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/release/EorzeanMentorTracker.zip
+          # Lists the PRs merged since the previous tag; edit the release to add a summary.
+          generate_release_notes: true
 
       - name: Point repo.json at this release
         env:
