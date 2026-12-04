@@ -100,6 +100,22 @@ public class ConfigWindow : Window, IDisposable
             Plugin.Configuration.Save();
         }
 
+        var loadAchievements = Plugin.Configuration.LoadAchievementsOnLogin;
+        if (ImGui.Checkbox("Load achievements on login and sync them", ref loadAchievements))
+        {
+            Plugin.Configuration.LoadAchievementsOnLogin = loadAchievements;
+            Plugin.Configuration.Save();
+        }
+
+        var autoSyncMsq = Plugin.Configuration.AutoSyncMsq;
+        if (ImGui.Checkbox("Sync Scenario Ledger automatically (on login and zone change)", ref autoSyncMsq))
+        {
+            Plugin.Configuration.AutoSyncMsq = autoSyncMsq;
+            Plugin.Configuration.Save();
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("The game only loads achievement data when asked. This asks for it on login, like opening the Achievements window, without opening it.");
+
         ImGui.Separator();
         ImGui.TextWrapped("One-time baseline: how many Mentor Roulette runs you'd already cleared " +
                            "before installing this plugin. This is only ever submitted once.");

@@ -66,6 +66,60 @@ public sealed record PluginMentorResponse(
     [property: JsonPropertyName("clears_by_category")] Dictionary<string, int> ClearsByCategory,
     [property: JsonPropertyName("recent_runs")] MentorRun[] RecentRuns);
 
+public sealed record AchievementInfo(
+    [property: JsonPropertyName("id")] uint Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("description")] string Description,
+    [property: JsonPropertyName("points")] int Points,
+    [property: JsonPropertyName("patch")] string Patch,
+    [property: JsonPropertyName("category_id")] int CategoryId);
+
+public sealed record AchievementCategory(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("name")] string Name);
+
+public sealed record AchievementType(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("categories")] AchievementCategory[] Categories);
+
+public sealed record PluginAchievementsResponse(
+    [property: JsonPropertyName("completed_ids")] uint[] CompletedIds,
+    [property: JsonPropertyName("last_synced_at")] DateTimeOffset? LastSyncedAt);
+
+public sealed record PluginAchievementsPayload(
+    [property: JsonPropertyName("completed_ids")] uint[] CompletedIds);
+
+public sealed record PluginAchievementsPushResponse(
+    [property: JsonPropertyName("newly_completed_count")] int NewlyCompletedCount,
+    [property: JsonPropertyName("unknown_ids")] uint[] UnknownIds,
+    [property: JsonPropertyName("relic_stages_updated")] int RelicStagesUpdated);
+
+public sealed record MsqQuest(
+    [property: JsonPropertyName("id")] uint Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("expansion")] string Expansion,
+    [property: JsonPropertyName("era_label")] string EraLabel,
+    [property: JsonPropertyName("sort_order")] int SortOrder,
+    [property: JsonPropertyName("level")] int? Level,
+    [property: JsonPropertyName("patch")] string? Patch = null);
+
+public sealed record PluginMsqResponse(
+    [property: JsonPropertyName("current_quest_id")] uint? CurrentQuestId,
+    [property: JsonPropertyName("last_synced_at")] DateTimeOffset? LastSyncedAt);
+
+public sealed record PluginMsqPayload(
+    [property: JsonPropertyName("completed_quest_ids")] uint[] CompletedQuestIds);
+
+public sealed record PluginMsqPushResponse(
+    [property: JsonPropertyName("current_quest_id")] uint? CurrentQuestId,
+    [property: JsonPropertyName("advanced")] bool Advanced);
+
+public sealed record PluginSettings(
+    [property: JsonPropertyName("hide_spoilers")] bool HideSpoilers,
+    [property: JsonPropertyName("profile")] Dictionary<string, bool> Profile,
+    [property: JsonPropertyName("profile_url")] string? ProfileUrl);
+
 /// <summary>Result of a read or push. `NotAvailable` means the website doesn't have the route yet (404).</summary>
 public sealed record ApiResult<T>(T? Value, string? Error, bool NotAvailable = false)
 {
@@ -175,6 +229,71 @@ public sealed class ApiClient : IDisposable
 
     public Task<ApiResult<PluginMentorResponse>> GetMentorAsync() =>
         SendAsync<PluginMentorResponse>(HttpMethod.Get, "plugin/mentor");
+
+    public Task<ApiResult<AchievementInfo[]>> GetAchievementsAsync() =>
+        GetCachedAsync<AchievementInfo[]>("achievements", "achievements.json");
+
+    public Task<ApiResult<AchievementType[]>> GetAchievementCategoriesAsync() =>
+        GetCachedAsync<AchievementType[]>("achievement-categories", "achievement-categories.json");
+
+    public Task<ApiResult<PluginAchievementsResponse>> GetAchievementProgressAsync() =>
+        SendAsync<PluginAchievementsResponse>(HttpMethod.Get, "plugin/achievements");
+
+    public Task<ApiResult<PluginAchievementsPushResponse>> PushAchievementsAsync(uint[] completedIds) =>
+        SendAsync<PluginAchievementsPushResponse>(HttpMethod.Post, "plugin/achievements", new PluginAchievementsPayload(completedIds));
+
+    public Task<ApiResult<MsqQuest[]>> GetMsqQuestsAsync() => GetCachedAsync<MsqQuest[]>("msq/quests", "msq-quests.json");
+
+    public Task<ApiResult<PluginMsqResponse>> GetMsqProgressAsync() =>
+        SendAsync<PluginMsqResponse>(HttpMethod.Get, "plugin/msq");
+
+    public Task<ApiResult<PluginMsqPushResponse>> PushMsqAsync(uint[] completedQuestIds) =>
+        SendAsync<PluginMsqPushResponse>(HttpMethod.Post, "plugin/msq", new PluginMsqPayload(completedQuestIds));
+
+    public Task<ApiResult<PluginSettings>> GetSettingsAsync() =>
+        SendAsync<PluginSettings>(HttpMethod.Get, "plugin/settings");
+
+    /// <summary>Partial update: pass only the fields to change, e.g. <c>new { hide_spoilers = true }</c>.</summary>
+    public Task<ApiResult<PluginSettings>> UpdateSettingsAsync(object partial) =>
+        SendAsync<PluginSettings>(HttpMethod.Put, "plugin/settings", partial);
+
+    /// <summary>GET with the body cached on disk and revalidated by ETag; the achievement list is about 1.2 MB.</summary>
+    private async Task<ApiResult<T>> GetCachedAsync<T>(string relativePath, string fileName)
+    {
+        var bodyPath = Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, fileName);
+        var etagPath = bodyPath + ".etag";
+        try
+        {
+            using var request = BuildRequest(HttpMethod.Get, relativePath);
+            if (File.Exists(bodyPath) && File.Exists(etagPath))
+                request.Headers.TryAddWithoutValidation("If-None-Match", await File.ReadAllTextAsync(etagPath));
+            using var response = await http.SendAsync(request);
+
+            string json;
+            if (response.StatusCode == System.Net.HttpStatusCode.NotModified)
+            {
+                json = await File.ReadAllTextAsync(bodyPath);
+            }
+            else if (response.IsSuccessStatusCode)
+            {
+                json = await response.Content.ReadAsStringAsync();
+                await File.WriteAllTextAsync(bodyPath, json);
+                if (response.Headers.ETag is { } etag)
+                    await File.WriteAllTextAsync(etagPath, etag.ToString());
+                else
+                    File.Delete(etagPath);
+            }
+            else
+            {
+                return new ApiResult<T>(default, $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+            }
+            return new ApiResult<T>(JsonSerializer.Deserialize<T>(json), null);
+        }
+        catch (Exception ex)
+        {
+            return new ApiResult<T>(default, ex.Message);
+        }
+    }
 
     private async Task<ApiResult<T>> SendAsync<T>(HttpMethod method, string relativePath, object? body = null)
     {
