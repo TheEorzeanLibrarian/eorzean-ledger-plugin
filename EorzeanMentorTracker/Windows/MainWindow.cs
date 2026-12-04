@@ -1,8 +1,14 @@
 using System;
+using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
+using Dalamud.Utility;
 using EorzeanMentorTracker.Services;
 
 namespace EorzeanMentorTracker.Windows;
@@ -23,6 +29,7 @@ public class MainWindow : Window, IDisposable
     private bool mentorLoading;
     private int mountFilter = 1; // 0 all, 1 missing, 2 collected
     private string mountSearch = string.Empty;
+    private Dictionary<uint, uint>? mountIcons;
     private int achievementFilter = 1; // 0 all, 1 missing, 2 completed
     private string achievementSearch = string.Empty;
     private int selectedCategory = -1;
@@ -220,9 +227,13 @@ public class MainWindow : Window, IDisposable
                         || x.Patch.StartsWith(mountSearch, StringComparison.Ordinal)
                         || x.SourceCategories.Any(s => s.Contains(mountSearch, StringComparison.OrdinalIgnoreCase)));
 
-        if (!ImGui.BeginTable("Mounts", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.ScrollY))
+        mountIcons ??= Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Mount>().ToDictionary(row => row.RowId, row => (uint)row.Icon);
+        var rowHeight = ImGui.GetTextLineHeightWithSpacing() * 1.5f;
+
+        if (!ImGui.BeginTable("Mounts", 4, ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.ScrollY))
             return;
         ImGui.TableSetupScrollFreeze(0, 1);
+        ImGui.TableSetupColumn("##Icon", ImGuiTableColumnFlags.WidthFixed, rowHeight);
         ImGui.TableSetupColumn("Mount", ImGuiTableColumnFlags.WidthStretch);
         ImGui.TableSetupColumn("Patch", ImGuiTableColumnFlags.WidthFixed);
         ImGui.TableSetupColumn("Source", ImGuiTableColumnFlags.WidthStretch);
@@ -231,18 +242,56 @@ public class MainWindow : Window, IDisposable
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
-            if (collected.Contains(mount.Id))
-                ImGui.TextColored(Collected, mount.Name);
-            else
-                ImGui.TextUnformatted(mount.Name);
+            var icon = MountIcon(mount.Id);
+            if (icon != null)
+                ImGui.Image(icon.Handle, new Vector2(rowHeight));
+            ImGui.TableNextColumn();
+            var isOwned = collected.Contains(mount.Id);
+            if (isOwned)
+                ImGui.PushStyleColor(ImGuiCol.Text, Collected);
+            if (ImGui.Selectable($"{mount.Name}##mount{mount.Id}"))
+                Util.OpenLink(MountPageUrl(mount));
+            if (isOwned)
+                ImGui.PopStyleColor();
             if (ImGui.IsItemHovered())
-                ImGui.SetTooltip(mount.AcquisitionMethod);
+            {
+                ImGui.BeginTooltip();
+                if (icon != null)
+                    ImGui.Image(icon.Handle, new Vector2(80));
+                ImGui.PushTextWrapPos(ImGui.GetFontSize() * 25);
+                ImGui.TextUnformatted(mount.AcquisitionMethod);
+                ImGui.TextDisabled("Click to open this mount on Eorzean Ledger.");
+                ImGui.PopTextWrapPos();
+                ImGui.EndTooltip();
+            }
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(mount.Patch);
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(string.Join(", ", mount.SourceCategories));
         }
         ImGui.EndTable();
+    }
+
+    private Dalamud.Interface.Textures.TextureWraps.IDalamudTextureWrap? MountIcon(uint mountId) =>
+        mountIcons != null && mountIcons.TryGetValue(mountId, out var iconId) && iconId != 0
+            ? Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(iconId)).GetWrapOrEmpty()
+            : null;
+
+    // Same shape as the website's mountPath: /mounts/<slug>-<id>. The site also resolves by id alone.
+    private static string MountPageUrl(MountInfo mount)
+    {
+        var site = Plugin.Configuration.ApiBaseUrl.TrimEnd('/');
+        if (site.EndsWith("/api", StringComparison.Ordinal))
+            site = site[..^4];
+        return $"{site}/mounts/{Slugify(mount.Name)}-{mount.Id}";
+    }
+
+    private static string Slugify(string text)
+    {
+        var stripped = new string(text.Normalize(NormalizationForm.FormKD)
+            .Where(c => CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark).ToArray());
+        stripped = stripped.ToLowerInvariant().Replace("&", "and").Replace("'", "").Replace("\u2019", "");
+        return Regex.Replace(stripped, "[^a-z0-9]+", "-").Trim('-');
     }
 
     private void DrawAchievementsTab()

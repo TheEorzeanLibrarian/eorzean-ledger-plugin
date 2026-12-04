@@ -17,11 +17,12 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IDutyState DutyState { get; private set; } = null!;
     [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
+    [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
-    private const string CommandName = "/eorzeanmentor";
-    private const string CommandNameShort = "/em";
+    private const string CommandName = "/eorzeanledger";
+    private const string CommandNameShort = "/el";
 
     public static Configuration Configuration { get; private set; } = null!;
 
@@ -70,7 +71,7 @@ public sealed class Plugin : IDalamudPlugin
         });
         CommandManager.AddHandler(CommandNameShort, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Opens the Eorzean Ledger status window. (short for /eorzeanmentor)",
+            HelpMessage = "Opens the Eorzean Ledger status window. (short for /eorzeanledger)",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
