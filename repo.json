@@ -22,6 +22,7 @@
     "IconUrl": "https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-ledger-plugin/main/Data/icon.png",
     "DownloadLinkInstall": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.0.3/EorzeanMentorTracker.zip",
     "DownloadLinkTesting": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.0.3/EorzeanMentorTracker.zip",
-    "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.0.3/EorzeanMentorTracker.zip"
+    "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.0.3/EorzeanMentorTracker.zip",
+    "DownloadCount": 10
   }
 ]
