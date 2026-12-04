@@ -16,19 +16,24 @@ public class MainWindow : Window, IDisposable
     private readonly DutyTrackingService dutyTrackingService;
     private readonly ApiClient apiClient;
     private readonly MountSyncService mountSync;
+    private readonly AchievementSyncService achievementSync;
 
     private ApiResult<PluginMentorResponse>? mentor;
     private bool mentorLoading;
     private int mountFilter = 1; // 0 all, 1 missing, 2 collected
     private string mountSearch = string.Empty;
+    private int achievementFilter = 1; // 0 all, 1 missing, 2 completed
+    private string achievementSearch = string.Empty;
+    private int selectedCategory = -1;
 
-    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync)
+    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync)
         : base("Eorzean Ledger###EorzeanMentorTrackerMain")
     {
         this.plugin = plugin;
         this.dutyTrackingService = dutyTrackingService;
         this.apiClient = apiClient;
         this.mountSync = mountSync;
+        this.achievementSync = achievementSync;
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -46,6 +51,8 @@ public class MainWindow : Window, IDisposable
         LoadMentor();
         if (mountSync.Mounts.Length == 0)
             _ = mountSync.RefreshAsync();
+        if (achievementSync.Achievements.Length == 0)
+            _ = achievementSync.RefreshAsync();
     }
 
     public override void Draw()
@@ -68,6 +75,11 @@ public class MainWindow : Window, IDisposable
         if (ImGui.BeginTabItem("Mounts"))
         {
             DrawMountsTab();
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Achievements"))
+        {
+            DrawAchievementsTab();
             ImGui.EndTabItem();
         }
         ImGui.EndTabBar();
@@ -220,6 +232,104 @@ public class MainWindow : Window, IDisposable
             ImGui.TextUnformatted(mount.Patch);
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(string.Join(", ", mount.SourceCategories));
+        }
+        ImGui.EndTable();
+    }
+
+    private void DrawAchievementsTab()
+    {
+        var busy = achievementSync.IsBusy;
+        ImGui.BeginDisabled(busy || !Plugin.ClientState.IsLoggedIn);
+        if (ImGui.Button(busy ? "Syncing..." : "Sync now##Achievements"))
+            _ = achievementSync.SyncAsync(force: true);
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.TextWrapped(achievementSync.Status);
+        if (achievementSync.LastSyncedAt is { } synced)
+            ImGui.TextDisabled($"Last synced to the website: {synced.LocalDateTime:g}");
+
+        var all = achievementSync.Achievements;
+        if (achievementSync.NotAvailable || all.Length == 0)
+            return;
+
+        var done = achievementSync.CompletedIds;
+        var completed = all.Where(a => done.Contains(a.Id)).ToArray();
+        var totalPoints = all.Sum(a => a.Points);
+        var earnedPoints = completed.Sum(a => a.Points);
+        ImGui.ProgressBar((float)completed.Length / all.Length, new Vector2(-1, 0),
+            $"{completed.Length} / {all.Length} achievements, {earnedPoints} / {totalPoints} points");
+
+        ImGui.RadioButton("Missing##Ach", ref achievementFilter, 1);
+        ImGui.SameLine();
+        ImGui.RadioButton("Completed##Ach", ref achievementFilter, 2);
+        ImGui.SameLine();
+        ImGui.RadioButton("All##Ach", ref achievementFilter, 0);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputTextWithHint("##AchievementSearch", "Search all categories", ref achievementSearch, 100);
+
+        if (ImGui.BeginChild("AchievementCategories", new Vector2(220, 0), true))
+        {
+            foreach (var type in achievementSync.Types)
+            {
+                if (!ImGui.TreeNode($"{type.Name}##type{type.Id}"))
+                    continue;
+                foreach (var category in type.Categories)
+                {
+                    var inCategory = all.Where(a => a.CategoryId == category.Id).ToArray();
+                    var label = $"{category.Name} ({inCategory.Count(a => done.Contains(a.Id))}/{inCategory.Length})##cat{category.Id}";
+                    if (ImGui.Selectable(label, selectedCategory == category.Id))
+                    {
+                        selectedCategory = category.Id;
+                        achievementSearch = string.Empty;
+                    }
+                }
+                ImGui.TreePop();
+            }
+        }
+        ImGui.EndChild();
+        ImGui.SameLine();
+
+        var searching = achievementSearch.Length > 0;
+        if (!searching && selectedCategory < 0)
+        {
+            ImGui.TextWrapped("Pick a category on the left, or search.");
+            return;
+        }
+
+        var shown = all
+            .Where(a => searching
+                ? a.Name.Contains(achievementSearch, StringComparison.OrdinalIgnoreCase)
+                  || a.Description.Contains(achievementSearch, StringComparison.OrdinalIgnoreCase)
+                : a.CategoryId == selectedCategory)
+            .Where(a => achievementFilter switch
+            {
+                1 => !done.Contains(a.Id),
+                2 => done.Contains(a.Id),
+                _ => true,
+            });
+
+        if (!ImGui.BeginTable("Achievements", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.ScrollY))
+            return;
+        ImGui.TableSetupScrollFreeze(0, 1);
+        ImGui.TableSetupColumn("Achievement", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Points", ImGuiTableColumnFlags.WidthFixed);
+        ImGui.TableSetupColumn("Patch", ImGuiTableColumnFlags.WidthFixed);
+        ImGui.TableHeadersRow();
+        foreach (var a in shown)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            if (done.Contains(a.Id))
+                ImGui.TextColored(Collected, a.Name);
+            else
+                ImGui.TextUnformatted(a.Name);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(a.Description);
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(a.Points.ToString());
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(a.Patch);
         }
         ImGui.EndTable();
     }

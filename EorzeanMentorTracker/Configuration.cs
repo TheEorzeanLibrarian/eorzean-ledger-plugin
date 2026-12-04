@@ -26,6 +26,9 @@ public class Configuration : IPluginConfiguration
     /// <summary>Push unlocked mounts to the website on login and after each zone change.</summary>
     public bool AutoSyncMounts { get; set; } = true;
 
+    /// <summary>Ask the server for completed achievements on login (no window needed), then push them.</summary>
+    public bool LoadAchievementsOnLogin { get; set; } = true;
+
     /// <summary>Dev-only: tracks whatever duty starts next, roulette or not, so a quick Guildhest can stand in for a real Mentor pop during testing. Leave off outside development; it submits non-Mentor runs.</summary>
     public bool DevModeTrackAnyDuty { get; set; }
 
