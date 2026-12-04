@@ -524,7 +524,8 @@ public class MainWindow : Window, IDisposable
         DrawProfileToggles(settings, SectionKeys);
         ImGui.Spacing();
         ImGui.TextDisabled("Mentor stats shown on your public profile");
-        DrawProfileToggles(settings, settings.Profile.Keys.Except(SectionKeys).ToArray());
+        // The website always shows total and cleared runs, so those two aren't toggles.
+        DrawProfileToggles(settings, settings.Profile.Keys.Except(SectionKeys).Except(["show_total_runs", "show_cleared_runs"]).ToArray());
         ImGui.EndDisabled();
     }
 
