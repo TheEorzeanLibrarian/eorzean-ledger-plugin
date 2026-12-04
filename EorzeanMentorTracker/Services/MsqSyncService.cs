@@ -23,6 +23,25 @@ public sealed class MsqSyncService : IDisposable
     public bool NotAvailable { get; private set; }
     public bool IsBusy => busy != 0;
 
+    /// <summary>Patch of the furthest completed MSQ quest, from the game when read, else the website. Null if unknown.</summary>
+    public decimal? FurthestPatch
+    {
+        get
+        {
+            var done = CompletedIds;
+            var furthest = done.Count > 0
+                ? Quests.LastOrDefault(q => done.Contains(q.Id))
+                : Quests.FirstOrDefault(q => q.Id == CurrentQuestId);
+            return ParsePatch(furthest?.Patch);
+        }
+    }
+
+    /// <summary>"6.55" -> 6.55; patches compare as decimals (6.45 &lt; 6.5 &lt; 6.55).</summary>
+    public static decimal? ParsePatch(string? patch) =>
+        decimal.TryParse(patch, System.Globalization.NumberStyles.Number, System.Globalization.CultureInfo.InvariantCulture, out var value)
+            ? value
+            : null;
+
     public MsqSyncService(ApiClient apiClient)
     {
         this.apiClient = apiClient;

@@ -101,7 +101,8 @@ public sealed record MsqQuest(
     [property: JsonPropertyName("expansion")] string Expansion,
     [property: JsonPropertyName("era_label")] string EraLabel,
     [property: JsonPropertyName("sort_order")] int SortOrder,
-    [property: JsonPropertyName("level")] int? Level);
+    [property: JsonPropertyName("level")] int? Level,
+    [property: JsonPropertyName("patch")] string? Patch = null);
 
 public sealed record PluginMsqResponse(
     [property: JsonPropertyName("current_quest_id")] uint? CurrentQuestId,
@@ -113,6 +114,11 @@ public sealed record PluginMsqPayload(
 public sealed record PluginMsqPushResponse(
     [property: JsonPropertyName("current_quest_id")] uint? CurrentQuestId,
     [property: JsonPropertyName("advanced")] bool Advanced);
+
+public sealed record PluginSettings(
+    [property: JsonPropertyName("hide_spoilers")] bool HideSpoilers,
+    [property: JsonPropertyName("profile")] Dictionary<string, bool> Profile,
+    [property: JsonPropertyName("profile_url")] string? ProfileUrl);
 
 /// <summary>Result of a read or push. `NotAvailable` means the website doesn't have the route yet (404).</summary>
 public sealed record ApiResult<T>(T? Value, string? Error, bool NotAvailable = false)
@@ -243,6 +249,13 @@ public sealed class ApiClient : IDisposable
 
     public Task<ApiResult<PluginMsqPushResponse>> PushMsqAsync(uint[] completedQuestIds) =>
         SendAsync<PluginMsqPushResponse>(HttpMethod.Post, "plugin/msq", new PluginMsqPayload(completedQuestIds));
+
+    public Task<ApiResult<PluginSettings>> GetSettingsAsync() =>
+        SendAsync<PluginSettings>(HttpMethod.Get, "plugin/settings");
+
+    /// <summary>Partial update: pass only the fields to change, e.g. <c>new { hide_spoilers = true }</c>.</summary>
+    public Task<ApiResult<PluginSettings>> UpdateSettingsAsync(object partial) =>
+        SendAsync<PluginSettings>(HttpMethod.Put, "plugin/settings", partial);
 
     /// <summary>GET with the body cached on disk and revalidated by ETag; the achievement list is about 1.2 MB.</summary>
     private async Task<ApiResult<T>> GetCachedAsync<T>(string relativePath, string fileName)
