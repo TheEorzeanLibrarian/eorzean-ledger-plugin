@@ -9,6 +9,8 @@
 
   <ItemGroup>
     <Content Include="..\Data\icon.png" Condition="Exists('..\Data\icon.png')">
+      <!-- Dalamud reads an installed plugin's icon from images/icon.png. -->
+      <Link>images\icon.png</Link>
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Visible>false</Visible>
     </Content>

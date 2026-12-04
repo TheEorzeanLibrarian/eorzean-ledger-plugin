@@ -34,6 +34,7 @@ public class MainWindow : Window, IDisposable
     private int achievementFilter = 1; // 0 all, 1 missing, 2 completed
     private string achievementSearch = string.Empty;
     private int selectedCategory = -1;
+    private string? requestedTab;
 
     public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync, WebsiteSettingsService websiteSettings)
         : base("Eorzean Ledger###EorzeanMentorTrackerMain")
@@ -81,32 +82,30 @@ public class MainWindow : Window, IDisposable
 
         if (!ImGui.BeginTabBar("EorzeanLedgerMainTabs"))
             return;
-        if (ImGui.BeginTabItem("General"))
-        {
-            DrawGeneralTab();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Mentor"))
-        {
-            DrawMentorTab();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Mounts"))
-        {
-            DrawMountsTab();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Achievements"))
-        {
-            DrawAchievementsTab();
-            ImGui.EndTabItem();
-        }
-        if (ImGui.BeginTabItem("Scenario"))
-        {
-            DrawMsqTab();
-            ImGui.EndTabItem();
-        }
+        DrawTab("General", DrawGeneralTab);
+        DrawTab("Mentor", DrawMentorTab);
+        DrawTab("Mounts", DrawMountsTab);
+        DrawTab("Achievements", DrawAchievementsTab);
+        DrawTab("Scenario", DrawMsqTab);
+        requestedTab = null;
         ImGui.EndTabBar();
+    }
+
+    /// <summary>Opens the window on the named tab (one of the tab labels).</summary>
+    public void OpenTab(string tab)
+    {
+        requestedTab = tab;
+        IsOpen = true;
+    }
+
+    private void DrawTab(string label, Action draw)
+    {
+        // SetSelected must only be sent for one frame, or the user can't switch tabs.
+        var flags = requestedTab == label ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
+        if (!ImGui.BeginTabItem(label, flags))
+            return;
+        draw();
+        ImGui.EndTabItem();
     }
 
     private void LoadMentor()
