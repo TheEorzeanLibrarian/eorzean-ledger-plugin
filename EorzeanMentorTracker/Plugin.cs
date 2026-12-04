@@ -36,6 +36,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly CommendationTracker commendationTracker;
     private readonly DutyTrackingService dutyTrackingService;
     private readonly BaselineImportService baselineImportService;
+    private readonly MountSyncService mountSyncService;
 
     public Plugin()
     {
@@ -51,9 +52,10 @@ public sealed class Plugin : IDalamudPlugin
         commendationTracker = new CommendationTracker();
         dutyTrackingService = new DutyTrackingService(apiClient, commendationTracker);
         baselineImportService = new BaselineImportService();
+        mountSyncService = new MountSyncService(apiClient);
 
         configWindow = new ConfigWindow(this, apiClient, baselineImportService);
-        mainWindow = new MainWindow(this, dutyTrackingService, apiClient);
+        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService);
 
         WindowSystem.AddWindow(configWindow);
         WindowSystem.AddWindow(mainWindow);
@@ -86,6 +88,7 @@ public sealed class Plugin : IDalamudPlugin
         mainWindow.Dispose();
 
         dutyTrackingService.Dispose();
+        mountSyncService.Dispose();
         commendationTracker.Dispose();
         apiClient.Dispose();
 

@@ -27,6 +27,51 @@ public sealed record PluginMeResponse(
     [property: JsonPropertyName("character_name")] string CharacterName,
     [property: JsonPropertyName("baseline_set")] bool BaselineSet);
 
+/// <summary>Public `GET mounts` entry. `id` is the game's Mount row id.</summary>
+public sealed record MountInfo(
+    [property: JsonPropertyName("id")] uint Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("acquisition_method")] string AcquisitionMethod,
+    [property: JsonPropertyName("patch")] string Patch,
+    [property: JsonPropertyName("source_categories")] string[] SourceCategories);
+
+public sealed record PluginMountsResponse(
+    [property: JsonPropertyName("collected_ids")] uint[] CollectedIds,
+    [property: JsonPropertyName("last_synced_at")] DateTimeOffset? LastSyncedAt);
+
+public sealed record PluginMountsPayload(
+    [property: JsonPropertyName("collected_ids")] uint[] CollectedIds);
+
+public sealed record PluginMountsPushResponse(
+    [property: JsonPropertyName("newly_collected_count")] int NewlyCollectedCount,
+    [property: JsonPropertyName("unknown_ids")] uint[] UnknownIds);
+
+public sealed record MentorRun(
+    [property: JsonPropertyName("id")] int Id,
+    [property: JsonPropertyName("duty_name")] string DutyName,
+    [property: JsonPropertyName("category")] string Category,
+    [property: JsonPropertyName("job")] string? Job,
+    [property: JsonPropertyName("duration_minutes")] int? DurationMinutes,
+    [property: JsonPropertyName("duration_seconds")] int? DurationSeconds,
+    [property: JsonPropertyName("status")] string Status,
+    [property: JsonPropertyName("commendations")] int Commendations,
+    [property: JsonPropertyName("created_at")] DateTimeOffset CreatedAt);
+
+public sealed record PluginMentorResponse(
+    [property: JsonPropertyName("character_name")] string CharacterName,
+    [property: JsonPropertyName("profile_url")] string? ProfileUrl,
+    [property: JsonPropertyName("total_clears")] int TotalClears,
+    [property: JsonPropertyName("baseline_clears")] int? BaselineClears,
+    [property: JsonPropertyName("commendations_total")] int CommendationsTotal,
+    [property: JsonPropertyName("clears_by_category")] Dictionary<string, int> ClearsByCategory,
+    [property: JsonPropertyName("recent_runs")] MentorRun[] RecentRuns);
+
+/// <summary>Result of a read or push. `NotAvailable` means the website doesn't have the route yet (404).</summary>
+public sealed record ApiResult<T>(T? Value, string? Error, bool NotAvailable = false)
+{
+    public bool Ok => Error == null && !NotAvailable;
+}
+
 /// <summary>
 /// Talks to Eorzean Ledger's plugin-token-authenticated endpoints. Runs that fail to submit
 /// (site unreachable, etc.) are queued to disk and retried, so nothing is lost across restarts.
@@ -117,6 +162,37 @@ public sealed class ApiClient : IDisposable
         catch (Exception ex)
         {
             return (false, null, ex.Message);
+        }
+    }
+
+    public Task<ApiResult<MountInfo[]>> GetMountsAsync() => SendAsync<MountInfo[]>(HttpMethod.Get, "mounts");
+
+    public Task<ApiResult<PluginMountsResponse>> GetMountProgressAsync() =>
+        SendAsync<PluginMountsResponse>(HttpMethod.Get, "plugin/mounts");
+
+    public Task<ApiResult<PluginMountsPushResponse>> PushMountsAsync(uint[] collectedIds) =>
+        SendAsync<PluginMountsPushResponse>(HttpMethod.Post, "plugin/mounts", new PluginMountsPayload(collectedIds));
+
+    public Task<ApiResult<PluginMentorResponse>> GetMentorAsync() =>
+        SendAsync<PluginMentorResponse>(HttpMethod.Get, "plugin/mentor");
+
+    private async Task<ApiResult<T>> SendAsync<T>(HttpMethod method, string relativePath, object? body = null)
+    {
+        try
+        {
+            using var request = BuildRequest(method, relativePath);
+            if (body != null)
+                request.Content = JsonContent.Create(body);
+            using var response = await http.SendAsync(request);
+            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
+                return new ApiResult<T>(default, null, NotAvailable: true);
+            if (!response.IsSuccessStatusCode)
+                return new ApiResult<T>(default, $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+            return new ApiResult<T>(await response.Content.ReadFromJsonAsync<T>(), null);
+        }
+        catch (Exception ex)
+        {
+            return new ApiResult<T>(default, ex.Message);
         }
     }
 

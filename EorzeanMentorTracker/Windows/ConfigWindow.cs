@@ -93,6 +93,13 @@ public class ConfigWindow : Window, IDisposable
             Plugin.Configuration.Save();
         }
 
+        var autoSyncMounts = Plugin.Configuration.AutoSyncMounts;
+        if (ImGui.Checkbox("Sync mounts automatically (on login and zone change)", ref autoSyncMounts))
+        {
+            Plugin.Configuration.AutoSyncMounts = autoSyncMounts;
+            Plugin.Configuration.Save();
+        }
+
         ImGui.Separator();
         ImGui.TextWrapped("One-time baseline: how many Mentor Roulette runs you'd already cleared " +
                            "before installing this plugin. This is only ever submitted once.");

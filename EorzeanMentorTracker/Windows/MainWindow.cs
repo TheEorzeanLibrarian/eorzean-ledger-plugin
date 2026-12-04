@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
@@ -8,25 +9,44 @@ namespace EorzeanMentorTracker.Windows;
 
 public class MainWindow : Window, IDisposable
 {
+    private static readonly Vector4 Warning = new(0.9f, 0.7f, 0.2f, 1f);
+    private static readonly Vector4 Collected = new(0.45f, 0.85f, 0.45f, 1f);
+
     private readonly Plugin plugin;
     private readonly DutyTrackingService dutyTrackingService;
     private readonly ApiClient apiClient;
+    private readonly MountSyncService mountSync;
 
-    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient)
+    private ApiResult<PluginMentorResponse>? mentor;
+    private bool mentorLoading;
+    private int mountFilter = 1; // 0 all, 1 missing, 2 collected
+    private string mountSearch = string.Empty;
+
+    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync)
         : base("Eorzean Ledger###EorzeanMentorTrackerMain")
     {
         this.plugin = plugin;
         this.dutyTrackingService = dutyTrackingService;
         this.apiClient = apiClient;
+        this.mountSync = mountSync;
 
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(300, 150),
+            MinimumSize = new Vector2(420, 300),
             MaximumSize = new Vector2(float.MaxValue, float.MaxValue),
         };
     }
 
     public void Dispose() { }
+
+    public override void OnOpen()
+    {
+        if (string.IsNullOrEmpty(Plugin.Configuration.PluginToken))
+            return;
+        LoadMentor();
+        if (mountSync.Mounts.Length == 0)
+            _ = mountSync.RefreshAsync();
+    }
 
     public override void Draw()
     {
@@ -34,8 +54,39 @@ public class MainWindow : Window, IDisposable
         ImGui.TextUnformatted(string.IsNullOrEmpty(linked)
             ? "Not connected to Eorzean Ledger yet."
             : $"Linked character: {linked}");
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Settings"))
+            plugin.ToggleConfigUi();
 
-        ImGui.Spacing();
+        if (!ImGui.BeginTabBar("EorzeanLedgerMainTabs"))
+            return;
+        if (ImGui.BeginTabItem("Mentor"))
+        {
+            DrawMentorTab();
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Mounts"))
+        {
+            DrawMountsTab();
+            ImGui.EndTabItem();
+        }
+        ImGui.EndTabBar();
+    }
+
+    private void LoadMentor()
+    {
+        if (mentorLoading)
+            return;
+        mentorLoading = true;
+        _ = apiClient.GetMentorAsync().ContinueWith(t =>
+        {
+            mentor = t.Result;
+            mentorLoading = false;
+        });
+    }
+
+    private void DrawMentorTab()
+    {
         if (dutyTrackingService.IsTracking)
         {
             ImGui.TextUnformatted($"Duty: {dutyTrackingService.CurrentDutyName}");
@@ -50,10 +101,124 @@ public class MainWindow : Window, IDisposable
 
         var pending = apiClient.PendingCount;
         if (pending > 0)
-            ImGui.TextColored(new Vector4(0.9f, 0.7f, 0.2f, 1f), $"{pending} run(s) waiting to be resubmitted.");
+            ImGui.TextColored(Warning, $"{pending} run(s) waiting to be resubmitted.");
 
+        ImGui.Separator();
+        if (ImGui.Button(mentorLoading ? "Loading..." : "Refresh") && !mentorLoading)
+            LoadMentor();
+
+        if (mentor == null)
+            return;
+        if (mentor.NotAvailable)
+        {
+            ImGui.TextWrapped("The website doesn't share Mentor Ledger stats with the plugin yet.");
+            return;
+        }
+        if (mentor.Error != null || mentor.Value == null)
+        {
+            ImGui.TextColored(Warning, $"Couldn't load stats: {mentor.Error}");
+            return;
+        }
+
+        var m = mentor.Value;
+        ImGui.TextUnformatted($"Total clears: {m.TotalClears}");
+        if (m.BaselineClears is { } baseline)
+            ImGui.TextUnformatted($"  of which imported baseline: {baseline}");
+        ImGui.TextUnformatted($"Commendations: {m.CommendationsTotal}");
+        foreach (var (category, count) in m.ClearsByCategory.OrderByDescending(kv => kv.Value))
+            ImGui.BulletText($"{category}: {count}");
+
+        if (m.RecentRuns.Length == 0)
+            return;
         ImGui.Spacing();
-        if (ImGui.Button("Open Settings"))
-            plugin.ToggleConfigUi();
+        ImGui.TextUnformatted("Recent runs");
+        if (!ImGui.BeginTable("MentorRecentRuns", 5, ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.ScrollY))
+            return;
+        ImGui.TableSetupColumn("Date");
+        ImGui.TableSetupColumn("Duty");
+        ImGui.TableSetupColumn("Job");
+        ImGui.TableSetupColumn("Time");
+        ImGui.TableSetupColumn("Result");
+        ImGui.TableHeadersRow();
+        foreach (var run in m.RecentRuns)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(run.CreatedAt.LocalDateTime.ToString("g"));
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(run.DutyName);
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(run.Job ?? "-");
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(run.DurationMinutes is { } min ? $"{min}:{run.DurationSeconds ?? 0:00}" : "-");
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(run.Status == "Cleared" ? $"Cleared, {run.Commendations} comm." : run.Status);
+        }
+        ImGui.EndTable();
+    }
+
+    private void DrawMountsTab()
+    {
+        var busy = mountSync.IsBusy;
+        ImGui.BeginDisabled(busy || !Plugin.ClientState.IsLoggedIn);
+        if (ImGui.Button(busy ? "Syncing..." : "Sync now"))
+            _ = mountSync.SyncAsync(force: true);
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.TextUnformatted(mountSync.Status);
+        if (mountSync.LastSyncedAt is { } synced)
+            ImGui.TextDisabled($"Last synced to the website: {synced.LocalDateTime:g}");
+
+        var mounts = mountSync.Mounts;
+        if (mountSync.NotAvailable || mounts.Length == 0)
+            return;
+
+        var collected = mountSync.CollectedIds;
+        var owned = mounts.Count(x => collected.Contains(x.Id));
+        ImGui.ProgressBar((float)owned / mounts.Length, new Vector2(-1, 0), $"{owned} / {mounts.Length} mounts ({100f * owned / mounts.Length:0.#}%)");
+
+        ImGui.RadioButton("Missing", ref mountFilter, 1);
+        ImGui.SameLine();
+        ImGui.RadioButton("Collected", ref mountFilter, 2);
+        ImGui.SameLine();
+        ImGui.RadioButton("All", ref mountFilter, 0);
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(-1);
+        ImGui.InputTextWithHint("##MountSearch", "Search name, patch or source", ref mountSearch, 100);
+
+        var shown = mounts.Where(x => mountFilter switch
+            {
+                1 => !collected.Contains(x.Id),
+                2 => collected.Contains(x.Id),
+                _ => true,
+            })
+            .Where(x => mountSearch.Length == 0
+                        || x.Name.Contains(mountSearch, StringComparison.OrdinalIgnoreCase)
+                        || x.Patch.StartsWith(mountSearch, StringComparison.Ordinal)
+                        || x.SourceCategories.Any(s => s.Contains(mountSearch, StringComparison.OrdinalIgnoreCase)));
+
+        if (!ImGui.BeginTable("Mounts", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.Borders | ImGuiTableFlags.ScrollY))
+            return;
+        ImGui.TableSetupScrollFreeze(0, 1);
+        ImGui.TableSetupColumn("Mount", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Patch", ImGuiTableColumnFlags.WidthFixed);
+        ImGui.TableSetupColumn("Source", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableHeadersRow();
+        foreach (var mount in shown)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            if (collected.Contains(mount.Id))
+                ImGui.TextColored(Collected, mount.Name);
+            else
+                ImGui.TextUnformatted(mount.Name);
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(mount.AcquisitionMethod);
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(mount.Patch);
+            ImGui.TableNextColumn();
+            ImGui.TextUnformatted(string.Join(", ", mount.SourceCategories));
+        }
+        ImGui.EndTable();
     }
 }
