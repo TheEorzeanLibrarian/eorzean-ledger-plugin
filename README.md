@@ -1,4 +1,4 @@
-# Eorzean Ledger - Mentor Tracker
+# Eorzean Ledger
 
 A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FFXIV that automatically tracks your
 **Duty Roulette: Mentor** clears and submits them to your [Eorzean Ledger account](https://eorzeanledger.com/), so you don't
@@ -24,7 +24,7 @@ have to log every run by hand.
    ```
    https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-mentor-plugin/main/repo.json
    ```
-3. Save, then find **Eorzean Ledger - Mentor Tracker** under **All Plugins** and install it.
+3. Save, then find **Eorzean Ledger** under **All Plugins** and install it.
 
 ## Setup
 

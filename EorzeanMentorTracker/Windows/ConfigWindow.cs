@@ -24,7 +24,7 @@ public class ConfigWindow : Window, IDisposable
     private bool baselineInProgress;
 
     public ConfigWindow(Plugin plugin, ApiClient apiClient, BaselineImportService baselineImportService)
-        : base("Eorzean Ledger - Mentor Tracker - Settings###EorzeanMentorTrackerConfig")
+        : base("Eorzean Ledger - Settings###EorzeanMentorTrackerConfig")
     {
         this.plugin = plugin;
         this.apiClient = apiClient;

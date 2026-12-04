@@ -1,7 +1,7 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
     <Version>0.1.0.0</Version>
-    <Description>Automatically tracks Mentor Roulette clears for Eorzean Ledger / Mentor Ledger.</Description>
+    <Description>In-game companion for Eorzean Ledger.</Description>
     <PackageProjectUrl>https://github.com/TheEorzeanLibrarian/eorzean-mentor-plugin</PackageProjectUrl>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
     <IsPackable>false</IsPackable>

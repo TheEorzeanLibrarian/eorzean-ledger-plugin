@@ -13,7 +13,7 @@ public class MainWindow : Window, IDisposable
     private readonly ApiClient apiClient;
 
     public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient)
-        : base("Eorzean Ledger - Mentor Tracker###EorzeanMentorTrackerMain")
+        : base("Eorzean Ledger###EorzeanMentorTrackerMain")
     {
         this.plugin = plugin;
         this.dutyTrackingService = dutyTrackingService;

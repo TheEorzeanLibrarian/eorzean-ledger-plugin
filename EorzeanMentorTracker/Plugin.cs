@@ -60,11 +60,11 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Opens the Eorzean Ledger - Mentor Tracker status window.",
+            HelpMessage = "Opens the Eorzean Ledger status window.",
         });
         CommandManager.AddHandler(CommandNameShort, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Opens the Eorzean Ledger - Mentor Tracker status window. (short for /eorzeanmentor)",
+            HelpMessage = "Opens the Eorzean Ledger status window. (short for /eorzeanmentor)",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
