@@ -106,6 +106,13 @@ public class ConfigWindow : Window, IDisposable
             Plugin.Configuration.LoadAchievementsOnLogin = loadAchievements;
             Plugin.Configuration.Save();
         }
+
+        var autoSyncMsq = Plugin.Configuration.AutoSyncMsq;
+        if (ImGui.Checkbox("Sync Scenario Ledger automatically (on login and zone change)", ref autoSyncMsq))
+        {
+            Plugin.Configuration.AutoSyncMsq = autoSyncMsq;
+            Plugin.Configuration.Save();
+        }
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("The game only loads achievement data when asked. This asks for it on login, like opening the Achievements window, without opening it.");
 

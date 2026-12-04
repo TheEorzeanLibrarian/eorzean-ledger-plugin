@@ -17,6 +17,7 @@ public class MainWindow : Window, IDisposable
     private readonly ApiClient apiClient;
     private readonly MountSyncService mountSync;
     private readonly AchievementSyncService achievementSync;
+    private readonly MsqSyncService msqSync;
 
     private ApiResult<PluginMentorResponse>? mentor;
     private bool mentorLoading;
@@ -26,7 +27,7 @@ public class MainWindow : Window, IDisposable
     private string achievementSearch = string.Empty;
     private int selectedCategory = -1;
 
-    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync)
+    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync)
         : base("Eorzean Ledger###EorzeanMentorTrackerMain")
     {
         this.plugin = plugin;
@@ -34,6 +35,7 @@ public class MainWindow : Window, IDisposable
         this.apiClient = apiClient;
         this.mountSync = mountSync;
         this.achievementSync = achievementSync;
+        this.msqSync = msqSync;
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -53,6 +55,8 @@ public class MainWindow : Window, IDisposable
             _ = mountSync.RefreshAsync();
         if (achievementSync.Achievements.Length == 0)
             _ = achievementSync.RefreshAsync();
+        if (msqSync.Quests.Length == 0)
+            _ = msqSync.RefreshAsync();
     }
 
     public override void Draw()
@@ -80,6 +84,11 @@ public class MainWindow : Window, IDisposable
         if (ImGui.BeginTabItem("Achievements"))
         {
             DrawAchievementsTab();
+            ImGui.EndTabItem();
+        }
+        if (ImGui.BeginTabItem("Scenario"))
+        {
+            DrawMsqTab();
             ImGui.EndTabItem();
         }
         ImGui.EndTabBar();
@@ -332,5 +341,47 @@ public class MainWindow : Window, IDisposable
             ImGui.TextUnformatted(a.Patch);
         }
         ImGui.EndTable();
+    }
+
+    private void DrawMsqTab()
+    {
+        var busy = msqSync.IsBusy;
+        ImGui.BeginDisabled(busy || !Plugin.ClientState.IsLoggedIn);
+        if (ImGui.Button(busy ? "Syncing..." : "Sync now##Msq"))
+            _ = msqSync.SyncAsync(force: true);
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        ImGui.TextWrapped(msqSync.Status);
+        if (msqSync.LastSyncedAt is { } synced)
+            ImGui.TextDisabled($"Last synced to the website: {synced.LocalDateTime:g}");
+
+        var quests = msqSync.Quests;
+        if (msqSync.NotAvailable || quests.Length == 0)
+            return;
+
+        // The game's own completion is exact; the website only stores the furthest quest.
+        var done = msqSync.CompletedIds;
+        var furthest = done.Count > 0
+            ? quests.LastOrDefault(q => done.Contains(q.Id))
+            : quests.FirstOrDefault(q => q.Id == msqSync.CurrentQuestId);
+        var furthestOrder = furthest?.SortOrder ?? 0;
+        bool IsDone(MsqQuest q) => done.Count > 0 ? done.Contains(q.Id) : q.SortOrder <= furthestOrder;
+
+        var completedCount = quests.Count(IsDone);
+        ImGui.ProgressBar((float)completedCount / quests.Length, new Vector2(-1, 0),
+            $"{completedCount} / {quests.Length} main scenario quests");
+        ImGui.TextUnformatted(furthest == null ? "Not started." : $"Last completed: {furthest.Name} ({furthest.Expansion})");
+        var next = quests.FirstOrDefault(q => !IsDone(q));
+        ImGui.TextUnformatted(next == null ? "All main scenario quests complete." : $"Next: {next.Name}" + (next.Level is { } lv ? $" (Lv. {lv})" : ""));
+
+        ImGui.Spacing();
+        foreach (var expansion in quests.GroupBy(q => q.Expansion))
+        {
+            var total = expansion.Count();
+            var finished = expansion.Count(IsDone);
+            ImGui.TextUnformatted(expansion.Key);
+            ImGui.SameLine(200);
+            ImGui.ProgressBar((float)finished / total, new Vector2(-1, 0), $"{finished} / {total}");
+        }
     }
 }

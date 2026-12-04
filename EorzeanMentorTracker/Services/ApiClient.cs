@@ -95,6 +95,25 @@ public sealed record PluginAchievementsPushResponse(
     [property: JsonPropertyName("unknown_ids")] uint[] UnknownIds,
     [property: JsonPropertyName("relic_stages_updated")] int RelicStagesUpdated);
 
+public sealed record MsqQuest(
+    [property: JsonPropertyName("id")] uint Id,
+    [property: JsonPropertyName("name")] string Name,
+    [property: JsonPropertyName("expansion")] string Expansion,
+    [property: JsonPropertyName("era_label")] string EraLabel,
+    [property: JsonPropertyName("sort_order")] int SortOrder,
+    [property: JsonPropertyName("level")] int? Level);
+
+public sealed record PluginMsqResponse(
+    [property: JsonPropertyName("current_quest_id")] uint? CurrentQuestId,
+    [property: JsonPropertyName("last_synced_at")] DateTimeOffset? LastSyncedAt);
+
+public sealed record PluginMsqPayload(
+    [property: JsonPropertyName("completed_quest_ids")] uint[] CompletedQuestIds);
+
+public sealed record PluginMsqPushResponse(
+    [property: JsonPropertyName("current_quest_id")] uint? CurrentQuestId,
+    [property: JsonPropertyName("advanced")] bool Advanced);
+
 /// <summary>Result of a read or push. `NotAvailable` means the website doesn't have the route yet (404).</summary>
 public sealed record ApiResult<T>(T? Value, string? Error, bool NotAvailable = false)
 {
@@ -216,6 +235,14 @@ public sealed class ApiClient : IDisposable
 
     public Task<ApiResult<PluginAchievementsPushResponse>> PushAchievementsAsync(uint[] completedIds) =>
         SendAsync<PluginAchievementsPushResponse>(HttpMethod.Post, "plugin/achievements", new PluginAchievementsPayload(completedIds));
+
+    public Task<ApiResult<MsqQuest[]>> GetMsqQuestsAsync() => GetCachedAsync<MsqQuest[]>("msq/quests", "msq-quests.json");
+
+    public Task<ApiResult<PluginMsqResponse>> GetMsqProgressAsync() =>
+        SendAsync<PluginMsqResponse>(HttpMethod.Get, "plugin/msq");
+
+    public Task<ApiResult<PluginMsqPushResponse>> PushMsqAsync(uint[] completedQuestIds) =>
+        SendAsync<PluginMsqPushResponse>(HttpMethod.Post, "plugin/msq", new PluginMsqPayload(completedQuestIds));
 
     /// <summary>GET with the body cached on disk and revalidated by ETag; the achievement list is about 1.2 MB.</summary>
     private async Task<ApiResult<T>> GetCachedAsync<T>(string relativePath, string fileName)

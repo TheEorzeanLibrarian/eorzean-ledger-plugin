@@ -38,6 +38,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly BaselineImportService baselineImportService;
     private readonly MountSyncService mountSyncService;
     private readonly AchievementSyncService achievementSyncService;
+    private readonly MsqSyncService msqSyncService;
 
     public Plugin()
     {
@@ -55,9 +56,10 @@ public sealed class Plugin : IDalamudPlugin
         baselineImportService = new BaselineImportService();
         mountSyncService = new MountSyncService(apiClient);
         achievementSyncService = new AchievementSyncService(apiClient);
+        msqSyncService = new MsqSyncService(apiClient);
 
         configWindow = new ConfigWindow(this, apiClient, baselineImportService);
-        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService);
+        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService);
 
         WindowSystem.AddWindow(configWindow);
         WindowSystem.AddWindow(mainWindow);
@@ -92,6 +94,7 @@ public sealed class Plugin : IDalamudPlugin
         dutyTrackingService.Dispose();
         mountSyncService.Dispose();
         achievementSyncService.Dispose();
+        msqSyncService.Dispose();
         commendationTracker.Dispose();
         apiClient.Dispose();
 
