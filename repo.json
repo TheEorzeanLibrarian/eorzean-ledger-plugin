@@ -3,7 +3,7 @@
     "Author": "The Eorzean Librarian Team",
     "Name": "Eorzean Ledger",
     "InternalName": "EorzeanMentorTracker",
-    "AssemblyVersion": "0.0.0.3",
+    "AssemblyVersion": "0.1.0.0",
     "Description": "Your in-game companion for Eorzean Ledger (eorzeanledger.com). Mentor: detects Duty Roulette: Mentor runs, times them, counts commendations and submits them, with a one-time import of earlier clears. Mounts: syncs the mounts you own, shows missing ones with icons and website links, and lets you right-click an owned mount to mount up. Achievements: loads on login and syncs your completed achievements. Scenario: syncs main scenario quest progress. General: overview, website settings and spoiler hiding. Commands: /el or /eorzeanledger, plus /el mentor, mounts, achievements, msq, general or settings to open a tab.",
     "Punchline": "Syncs your Mentor runs, mounts, achievements and MSQ progress with Eorzean Ledger.",
     "RepoUrl": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin",
@@ -20,8 +20,8 @@
     ],
     "DalamudApiLevel": 15,
     "IconUrl": "https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-ledger-plugin/main/Data/icon.png",
-    "DownloadLinkInstall": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.0.0.3/EorzeanMentorTracker.zip",
-    "DownloadLinkTesting": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.0.0.3/EorzeanMentorTracker.zip",
-    "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.0.0.3/EorzeanMentorTracker.zip"
+    "DownloadLinkInstall": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.0.0/EorzeanMentorTracker.zip",
+    "DownloadLinkTesting": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.0.0/EorzeanMentorTracker.zip",
+    "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.0.0/EorzeanMentorTracker.zip"
   }
 ]
