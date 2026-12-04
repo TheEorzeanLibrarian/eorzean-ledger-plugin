@@ -40,6 +40,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MountSyncService mountSyncService;
     private readonly AchievementSyncService achievementSyncService;
     private readonly MsqSyncService msqSyncService;
+    private readonly WebsiteSettingsService websiteSettingsService;
 
     public Plugin()
     {
@@ -58,9 +59,10 @@ public sealed class Plugin : IDalamudPlugin
         mountSyncService = new MountSyncService(apiClient);
         achievementSyncService = new AchievementSyncService(apiClient);
         msqSyncService = new MsqSyncService(apiClient);
+        websiteSettingsService = new WebsiteSettingsService(apiClient, msqSyncService);
 
         configWindow = new ConfigWindow(this, apiClient, baselineImportService);
-        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService);
+        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService);
 
         WindowSystem.AddWindow(configWindow);
         WindowSystem.AddWindow(mainWindow);
