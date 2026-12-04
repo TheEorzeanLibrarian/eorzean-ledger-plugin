@@ -48,24 +48,25 @@ jobs:
           files: dist/release/EorzeanMentorTracker.zip
 
       - name: Point repo.json at this release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           VERSION="${GITHUB_REF_NAME#v}"
           DOWNLOAD_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/EorzeanMentorTracker.zip"
+          # Edit main's copy, not the tag's: main may have moved since the tag.
+          API="repos/${GITHUB_REPOSITORY}/contents/repo.json"
+          gh api "$API?ref=main" -H "Accept: application/vnd.github.raw" > repo.main.json
           jq --arg v "$VERSION" --arg u "$DOWNLOAD_URL" \
             'map(.AssemblyVersion = $v | .DownloadLinkInstall = $u | .DownloadLinkTesting = $u | .DownloadLinkUpdate = $u)' \
-            repo.json > repo.json.tmp
-          mv repo.json.tmp repo.json
-
-      - name: Commit updated repo.json
-        run: |
-          set -eu
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add repo.json
-          if git diff --cached --quiet; then
+            repo.main.json > repo.new.json
+          if cmp -s repo.main.json repo.new.json; then
             echo "repo.json unchanged"
-          else
-            git commit -m "chore: point repo.json at ${GITHUB_REF_NAME}"
-            git push origin HEAD:main
+            exit 0
           fi
+          # Commits made through the API are signed by GitHub.
+          gh api -X PUT "$API" \
+            -f message="chore: point repo.json at ${GITHUB_REF_NAME}" \
+            -f content="$(base64 -w0 repo.new.json)" \
+            -f sha="$(gh api "$API?ref=main" -q .sha)" \
+            -f branch=main
