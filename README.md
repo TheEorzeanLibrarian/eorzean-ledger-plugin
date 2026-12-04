@@ -22,7 +22,7 @@ have to log every run by hand.
    **Experimental**.
 2. Under **Custom Plugin Repositories**, add:
    ```
-   https://codeberg.org/TheEorzeanLibrarian/eorzean-mentor-plugin/raw/branch/main/repo.json
+   https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-mentor-plugin/main/repo.json
    ```
 3. Save, then find **Eorzean Ledger - Mentor Tracker** under **All Plugins** and install it.
 

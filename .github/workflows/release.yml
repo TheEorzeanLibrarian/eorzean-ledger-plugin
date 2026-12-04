@@ -46,3 +46,26 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/release/EorzeanMentorTracker.zip
+
+      - name: Point repo.json at this release
+        run: |
+          set -eu
+          VERSION="${GITHUB_REF_NAME#v}"
+          DOWNLOAD_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/EorzeanMentorTracker.zip"
+          jq --arg v "$VERSION" --arg u "$DOWNLOAD_URL" \
+            'map(.AssemblyVersion = $v | .DownloadLinkInstall = $u | .DownloadLinkTesting = $u | .DownloadLinkUpdate = $u)' \
+            repo.json > repo.json.tmp
+          mv repo.json.tmp repo.json
+
+      - name: Commit updated repo.json
+        run: |
+          set -eu
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add repo.json
+          if git diff --cached --quiet; then
+            echo "repo.json unchanged"
+          else
+            git commit -m "chore: point repo.json at ${GITHUB_REF_NAME}"
+            git push origin HEAD:main
+          fi
