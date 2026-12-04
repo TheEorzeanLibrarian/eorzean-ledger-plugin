@@ -69,11 +69,11 @@ public sealed class Plugin : IDalamudPlugin
 
         CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Opens the Eorzean Ledger status window.",
+            HelpMessage = "Opens the Eorzean Ledger window. Add a tab to jump to it: " + CommandUsage + ".",
         });
         CommandManager.AddHandler(CommandNameShort, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Opens the Eorzean Ledger status window. (short for /eorzeanledger)",
+            HelpMessage = "Short for /eorzeanledger. Same options: " + CommandUsage + ".",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
@@ -105,7 +105,38 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandNameShort);
     }
 
-    private void OnCommand(string command, string args) => mainWindow.Toggle();
+    private const string CommandUsage = "general | mentor | mounts | achievements (ach) | msq (scenario) | settings";
+
+    private void OnCommand(string command, string args)
+    {
+        switch (args.Trim().ToLowerInvariant())
+        {
+            case "":
+                mainWindow.Toggle();
+                break;
+            case "general":
+                mainWindow.OpenTab("General");
+                break;
+            case "mentor":
+                mainWindow.OpenTab("Mentor");
+                break;
+            case "mounts" or "mount":
+                mainWindow.OpenTab("Mounts");
+                break;
+            case "achievements" or "achievement" or "ach":
+                mainWindow.OpenTab("Achievements");
+                break;
+            case "msq" or "scenario":
+                mainWindow.OpenTab("Scenario");
+                break;
+            case "settings" or "config":
+                configWindow.IsOpen = true;
+                break;
+            default:
+                ChatGui.PrintError($"Unknown option \"{args.Trim()}\". Use {command} [{CommandUsage}].");
+                break;
+        }
+    }
 
     public void ToggleConfigUi() => configWindow.Toggle();
     public void ToggleMainUi() => mainWindow.Toggle();

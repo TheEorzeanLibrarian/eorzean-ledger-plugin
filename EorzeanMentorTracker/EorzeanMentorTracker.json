@@ -1,13 +1,18 @@
 {
   "Author": "The Eorzean Librarian Team",
   "Name": "Eorzean Ledger",
-  "Punchline": "Automatically logs your Mentor Roulette clears to Eorzean Ledger.",
-  "Description": "Detects when you queue and clear Duty Roulette: Mentor, times your run, counts commendations received, and submits it to your Eorzean Ledger (Mentor Ledger) account. Also offers a one-time import of runs cleared before you installed the plugin.",
+  "Punchline": "Syncs your Mentor runs, mounts, achievements and MSQ progress with Eorzean Ledger.",
+  "Description": "Your in-game companion for Eorzean Ledger (eorzeanledger.com). Mentor: detects Duty Roulette: Mentor runs, times them, counts commendations and submits them, with a one-time import of earlier clears. Mounts: syncs the mounts you own, shows missing ones with icons and website links, and lets you right-click an owned mount to mount up. Achievements: loads on login and syncs your completed achievements. Scenario: syncs main scenario quest progress. General: overview, website settings and spoiler hiding. Commands: /el or /eorzeanledger, plus /el mentor, mounts, achievements, msq, general or settings to open a tab.",
   "ApplicableVersion": "any",
   "Tags": [
     "mentor",
     "roulette",
+    "mounts",
+    "achievements",
+    "msq",
     "tracker",
+    "collection",
     "eorzean ledger"
-  ]
+  ],
+  "IconUrl": "https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-ledger-plugin/main/Data/icon.png"
 }
