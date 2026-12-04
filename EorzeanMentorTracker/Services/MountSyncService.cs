@@ -27,6 +27,9 @@ public sealed class MountSyncService : IDisposable
         this.apiClient = apiClient;
         Plugin.ClientState.Login += OnAutoTrigger;
         Plugin.ClientState.TerritoryChanged += OnTerritoryChanged;
+        // Installed or reloaded mid-session: no Login event will fire.
+        if (Plugin.ClientState.IsLoggedIn)
+            OnAutoTrigger();
     }
 
     public void Dispose()
