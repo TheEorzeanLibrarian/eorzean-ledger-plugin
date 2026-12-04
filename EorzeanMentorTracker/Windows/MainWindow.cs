@@ -359,13 +359,14 @@ public class MainWindow : Window, IDisposable
         if (msqSync.NotAvailable || quests.Length == 0)
             return;
 
-        // The game's own completion is exact; the website only stores the furthest quest.
+        // Count everything up to the furthest quest, as the website does: the list holds all three
+        // starting cities' storylines and a character only ever completes one of them.
         var done = msqSync.CompletedIds;
         var furthest = done.Count > 0
             ? quests.LastOrDefault(q => done.Contains(q.Id))
             : quests.FirstOrDefault(q => q.Id == msqSync.CurrentQuestId);
         var furthestOrder = furthest?.SortOrder ?? 0;
-        bool IsDone(MsqQuest q) => done.Count > 0 ? done.Contains(q.Id) : q.SortOrder <= furthestOrder;
+        bool IsDone(MsqQuest q) => q.SortOrder <= furthestOrder;
 
         var completedCount = quests.Count(IsDone);
         ImGui.ProgressBar((float)completedCount / quests.Length, new Vector2(-1, 0),
