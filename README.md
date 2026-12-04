@@ -22,7 +22,7 @@ have to log every run by hand.
    **Experimental**.
 2. Under **Custom Plugin Repositories**, add:
    ```
-   https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-mentor-plugin/main/repo.json
+   https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-ledger-plugin/main/repo.json
    ```
 3. Save, then find **Eorzean Ledger** under **All Plugins** and install it.
 
