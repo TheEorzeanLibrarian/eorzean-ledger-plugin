@@ -121,6 +121,8 @@ public class MainWindow : Window, IDisposable
         }
 
         var m = mentor.Value;
+        if (m.ProfileUrl != null && ImGui.SmallButton("Open profile on Eorzean Ledger"))
+            Dalamud.Utility.Util.OpenLink(m.ProfileUrl);
         ImGui.TextUnformatted($"Total clears: {m.TotalClears}");
         if (m.BaselineClears is { } baseline)
             ImGui.TextUnformatted($"  of which imported baseline: {baseline}");
