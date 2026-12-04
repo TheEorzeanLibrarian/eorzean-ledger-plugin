@@ -29,6 +29,9 @@ public class Configuration : IPluginConfiguration
     /// <summary>Ask the server for completed achievements on login (no window needed), then push them.</summary>
     public bool LoadAchievementsOnLogin { get; set; } = true;
 
+    /// <summary>Push completed main scenario quests on login and after each zone change.</summary>
+    public bool AutoSyncMsq { get; set; } = true;
+
     /// <summary>Dev-only: tracks whatever duty starts next, roulette or not, so a quick Guildhest can stand in for a real Mentor pop during testing. Leave off outside development; it submits non-Mentor runs.</summary>
     public bool DevModeTrackAnyDuty { get; set; }
 

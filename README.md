@@ -29,7 +29,7 @@ have to log every run by hand.
 ## Setup
 
 1. On the [Eorzean Ledger website](https://eorzeanledger.com/), go to Settings and generate a **plugin token**.
-2. In-game, run `/eorzeanmentor` (or the shorthand `/em`) to open the tracker window, then
+2. In-game, run `/eorzeanledger` (or the shorthand `/el`) to open the tracker window, then
    **Open Settings**.
 3. Paste your plugin token, then **Verify connection**.
 4. If you have prior clears, use **Try to read from achievements** (or type the count manually)
