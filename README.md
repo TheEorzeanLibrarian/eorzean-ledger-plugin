@@ -1,24 +1,56 @@
+
 # Eorzean Ledger
 
-A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FFXIV that automatically tracks your
-**Duty Roulette: Mentor** clears and submits them to your [Eorzean Ledger account](https://eorzeanledger.com/), so you don't
-have to log every run by hand.
+A [Dalamud](https://github.com/goatcorp/Dalamud) plugin for FFXIV and the in-game companion for
+[Eorzean Ledger](https://eorzeanledger.com/). Link your character once, and the plugin keeps your
+ledger up to date while you play: Mentor runs, mounts, achievements and main scenario progress.
 
-## What it does
+## Features
 
-- Detects when you queue and clear **Duty Roulette: Mentor** specifically (not just any duty
-  cleared while flagged as a Mentor).
-- Records the job you played the run on.
-- Times the run.
-- Detects **Cleared** vs **Disbanded**.
-- Counts player commendations received.
-- Offers a one-time **baseline import**: how many Mentor Roulette runs you'd already cleared
-  before installing the plugin. It tries to read this from your in-game achievement progress
-  first; if that doesn't resolve, you enter it manually.
+### Mentor
+- Detects when you queue and clear **Duty Roulette: Mentor** specifically, not any duty cleared
+  while flagged as a Mentor.
+- Records the job you played, times the run, tells **Cleared** from **Disbanded**, and counts the
+  player commendations you received.
+- Submits each run to the website. Runs that fail to submit are queued and retried.
+- Shows your Mentor stats and recent runs.
+- Offers a one-time **baseline import** of the Mentor Roulette runs you cleared before installing
+  the plugin. It reads the count from your achievement progress, or you enter it by hand.
+
+### Mounts
+- Syncs the mounts you own to the website.
+- Lists missing and collected mounts with their icons, and lets you search them.
+- Opens any mount's page on the website.
+- Right-click an owned mount to summon it.
+
+### Achievements
+- Syncs your completed achievements when you log in.
+- Lets you browse achievements by category, filter missing or completed ones, and search.
+
+### Scenario
+- Syncs your main scenario quest progress and shows your latest completed quest.
+
+### General
+- An overview of every sync, with a **Sync everything** button.
+- Website settings in game: which sections and Mentor stats your public profile shows.
+- **Spoiler hiding**: optionally hides mounts, achievements and quests from patches past your
+  furthest main scenario quest, in the plugin and on the website.
+
+## Commands
+
+| Command | Opens |
+|---|---|
+| `/el` or `/eorzeanledger` | The Eorzean Ledger window |
+| `/el general` | The General tab |
+| `/el mentor` | The Mentor tab |
+| `/el mounts` | The Mounts tab |
+| `/el achievements` (or `/el ach`) | The Achievements tab |
+| `/el msq` (or `/el scenario`) | The Scenario tab |
+| `/el settings` | The settings window |
 
 ## Installing
 
-1. In-game, open the Dalamud plugin installer (`/xlplugins`), go to the **Settings** tab, then
+1. In game, open the Dalamud plugin installer (`/xlplugins`), go to **Settings**, then
    **Experimental**.
 2. Under **Custom Plugin Repositories**, add:
    ```
@@ -28,10 +60,11 @@ have to log every run by hand.
 
 ## Setup
 
-1. On the [Eorzean Ledger website](https://eorzeanledger.com/), go to Settings and generate a **plugin token**.
-2. In-game, run `/eorzeanledger` (or the shorthand `/el`) to open the tracker window, then
-   **Open Settings**.
+1. On the [Eorzean Ledger website](https://eorzeanledger.com/), go to Settings and generate a
+   **plugin token**.
+2. In game, run `/el settings`.
 3. Paste your plugin token, then **Verify connection**.
-4. If you have prior clears, use **Try to read from achievements** (or type the count manually)
-   and **Submit baseline**. This can only be done once per character.
-5. Queue Mentor Roulette as normal - runs are submitted automatically.
+4. If you have Mentor clears from before the plugin, use **Try to read from achievements** (or
+   type the count) and **Submit baseline**. This works once per character.
+5. Play as usual. Runs, mounts, achievements and quest progress sync on their own; open `/el` to
+   see them or to sync by hand.
