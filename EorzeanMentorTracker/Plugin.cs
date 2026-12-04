@@ -74,7 +74,7 @@ public sealed class Plugin : IDalamudPlugin
         });
         CommandManager.AddHandler(CommandNameShort, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Opens the Eorzean Ledger window (also /eorzeanledger). Open a tab directly: /el general, mentor, mounts, achievements, msq or settings.",
+            HelpMessage = "Opens the Eorzean Ledger window.\n• /el or /eorzeanledger\n• /el general, mentor, mounts, achievements, msq or settings",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
