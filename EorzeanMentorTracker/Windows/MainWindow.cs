@@ -251,6 +251,8 @@ public class MainWindow : Window, IDisposable
                 ImGui.PushStyleColor(ImGuiCol.Text, Collected);
             if (ImGui.Selectable($"{mount.Name}##mount{mount.Id}"))
                 Util.OpenLink(MountPageUrl(mount));
+            if (isOwned && ImGui.IsItemClicked(ImGuiMouseButton.Right))
+                SummonMount(mount.Id);
             if (isOwned)
                 ImGui.PopStyleColor();
             if (ImGui.IsItemHovered())
@@ -260,7 +262,9 @@ public class MainWindow : Window, IDisposable
                     ImGui.Image(icon.Handle, new Vector2(80));
                 ImGui.PushTextWrapPos(ImGui.GetFontSize() * 25);
                 ImGui.TextUnformatted(mount.AcquisitionMethod);
-                ImGui.TextDisabled("Click to open this mount on Eorzean Ledger.");
+                ImGui.TextDisabled(isOwned
+                    ? "Left-click: open on Eorzean Ledger. Right-click: mount up."
+                    : "Click to open this mount on Eorzean Ledger.");
                 ImGui.PopTextWrapPos();
                 ImGui.EndTooltip();
             }
@@ -277,13 +281,21 @@ public class MainWindow : Window, IDisposable
             ? Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(iconId)).GetWrapOrEmpty()
             : null;
 
+    // Same as using the mount from the Mount Guide; the game rejects it where mounting isn't allowed.
+    private static unsafe void SummonMount(uint mountId) =>
+        FFXIVClientStructs.FFXIV.Client.Game.ActionManager.Instance()->UseAction(FFXIVClientStructs.FFXIV.Client.Game.ActionType.Mount, mountId);
+
     // Same shape as the website's mountPath: /mounts/<slug>-<id>. The site also resolves by id alone.
-    private static string MountPageUrl(MountInfo mount)
+    private string MountPageUrl(MountInfo mount) => $"{SiteBaseUrl()}/mounts/{Slugify(mount.Name)}-{mount.Id}";
+
+    // The website and API can sit on different hosts or ports (dev: :6010 vs :6011), so prefer the
+    // origin of the profile link the API returns; production serves both from one domain.
+    private string SiteBaseUrl()
     {
-        var site = Plugin.Configuration.ApiBaseUrl.TrimEnd('/');
-        if (site.EndsWith("/api", StringComparison.Ordinal))
-            site = site[..^4];
-        return $"{site}/mounts/{Slugify(mount.Name)}-{mount.Id}";
+        if (Uri.TryCreate(mentor?.Value?.ProfileUrl, UriKind.Absolute, out var profile))
+            return profile.GetLeftPart(UriPartial.Authority);
+        var api = Plugin.Configuration.ApiBaseUrl.TrimEnd('/');
+        return api.EndsWith("/api", StringComparison.Ordinal) ? api[..^4] : api;
     }
 
     private static string Slugify(string text)
