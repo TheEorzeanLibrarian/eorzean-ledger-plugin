@@ -13,7 +13,7 @@ using EorzeanMentorTracker.Services;
 
 namespace EorzeanMentorTracker.Windows;
 
-public class MainWindow : Window, IDisposable
+public partial class MainWindow : Window, IDisposable
 {
     private static readonly Vector4 Warning = new(0.9f, 0.7f, 0.2f, 1f);
     private static readonly Vector4 Collected = new(0.45f, 0.85f, 0.45f, 1f);
@@ -27,6 +27,7 @@ public class MainWindow : Window, IDisposable
     private readonly WebsiteSettingsService websiteSettings;
     private readonly FishSyncService fishSync;
     private readonly BiteTimerService biteTimer;
+    private readonly FishingService fishing;
 
     private ApiResult<PluginMentorResponse>? mentor;
     private bool mentorLoading;
@@ -38,7 +39,7 @@ public class MainWindow : Window, IDisposable
     private int selectedCategory = -1;
     private string? requestedTab;
 
-    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync, WebsiteSettingsService websiteSettings, FishSyncService fishSync, BiteTimerService biteTimer)
+    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync, WebsiteSettingsService websiteSettings, FishSyncService fishSync, BiteTimerService biteTimer, FishingService fishing)
         : base("Eorzean Ledger###EorzeanMentorTrackerMain")
     {
         this.plugin = plugin;
@@ -50,6 +51,7 @@ public class MainWindow : Window, IDisposable
         this.websiteSettings = websiteSettings;
         this.fishSync = fishSync;
         this.biteTimer = biteTimer;
+        this.fishing = fishing;
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -534,40 +536,6 @@ public class MainWindow : Window, IDisposable
         // The website always shows total and cleared runs, so those two aren't toggles.
         DrawProfileToggles(settings, settings.Profile.Keys.Except(SectionKeys).Except(["show_total_runs", "show_cleared_runs"]).ToArray());
         ImGui.EndDisabled();
-    }
-
-    private void DrawFishingTab()
-    {
-        if (ImGui.Button("Sync now") && Plugin.ClientState.IsLoggedIn)
-            _ = fishSync.SyncAsync(force: true);
-        ImGui.SameLine();
-        if (ImGui.Button("Open the Fishing Log"))
-            Util.OpenLink($"{SiteBaseUrl()}/fishing");
-        ImGui.TextWrapped(fishSync.Status);
-
-        if (fishSync.TotalFish > 0)
-        {
-            ImGui.ProgressBar((float)fishSync.CaughtFish / fishSync.TotalFish, new Vector2(-1, 0), $"{fishSync.CaughtFish} / {fishSync.TotalFish} fish");
-            ImGui.ProgressBar((float)fishSync.CaughtSpearfish / Math.Max(1, fishSync.TotalSpearfish), new Vector2(-1, 0),
-                $"{fishSync.CaughtSpearfish} / {fishSync.TotalSpearfish} spearfish");
-        }
-
-        ImGui.Spacing();
-        ImGui.Separator();
-        ImGui.TextUnformatted("Bite times");
-        var share = Plugin.Configuration.SharesBiteTimes();
-        if (ImGui.Checkbox("Share bite times with the Fishing Log", ref share))
-        {
-            Plugin.Configuration.ShareBiteTimes = share;
-            Plugin.Configuration.Save();
-        }
-        ImGui.TextDisabled("On while fish sync is on, unless you turn it off here. Each landed fish sends its bait and bite time; escaped fish are not sent.");
-        ImGui.TextUnformatted(biteTimer.LastBite is { } last ? $"Last bite: {last}" : "No bite recorded this session.");
-        ImGui.TextUnformatted($"Waiting to send: {biteTimer.Queued}   Sent this session: {biteTimer.Sent}");
-        if (biteTimer.Error != null)
-            ImGui.TextColored(Warning, biteTimer.Error);
-        if (biteTimer.Queued > 0 && ImGui.SmallButton("Send now"))
-            _ = biteTimer.FlushAsync();
     }
 
     private static void OverviewRow(string section, string? progress, DateTimeOffset? lastSynced, string? status)

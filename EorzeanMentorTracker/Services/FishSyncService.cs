@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -18,6 +19,7 @@ public sealed class FishSyncService : IDisposable
     private (uint Fish, uint Spearfish) lastCounts;
     private DateTime nextCheck;
 
+    public HashSet<uint> CaughtIds { get; private set; } = [];
     public int CaughtFish { get; private set; }
     public int TotalFish { get; private set; }
     public int CaughtSpearfish { get; private set; }
@@ -132,6 +134,8 @@ public sealed class FishSyncService : IDisposable
         CaughtFish = caughtFish.Length;
         TotalSpearfish = spearfish.Length;
         CaughtSpearfish = caughtSpearfish.Length;
-        return caughtFish.Concat(caughtSpearfish).Distinct().Order().ToArray();
+        var caught = caughtFish.Concat(caughtSpearfish).Distinct().Order().ToArray();
+        CaughtIds = [.. caught];
+        return caught;
     }
 }

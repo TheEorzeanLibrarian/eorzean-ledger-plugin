@@ -253,6 +253,9 @@ public sealed class ApiClient : IDisposable
     public Task<ApiResult<PluginFishResponse>> GetFishProgressAsync() =>
         SendAsync<PluginFishResponse>(HttpMethod.Get, "plugin/fish");
 
+    public Task<ApiResult<FishingReference>> GetFishingReferenceAsync(JsonSerializerOptions options) =>
+        GetCachedAsync<FishingReference>("fishing", "fishing.json", options);
+
     public Task<ApiResult<PluginFishPushResponse>> PushFishAsync(uint[] caughtIds) =>
         SendAsync<PluginFishPushResponse>(HttpMethod.Post, "plugin/fish", new PluginFishPayload(caughtIds));
 
@@ -290,7 +293,7 @@ public sealed class ApiClient : IDisposable
         SendAsync<PluginSettings>(HttpMethod.Put, "plugin/settings", partial);
 
     /// <summary>GET with the body cached on disk and revalidated by ETag; the achievement list is about 1.2 MB.</summary>
-    private async Task<ApiResult<T>> GetCachedAsync<T>(string relativePath, string fileName)
+    private async Task<ApiResult<T>> GetCachedAsync<T>(string relativePath, string fileName, JsonSerializerOptions? options = null)
     {
         var bodyPath = Path.Combine(Plugin.PluginInterface.ConfigDirectory.FullName, fileName);
         var etagPath = bodyPath + ".etag";
@@ -319,7 +322,7 @@ public sealed class ApiClient : IDisposable
             {
                 return new ApiResult<T>(default, $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
             }
-            return new ApiResult<T>(JsonSerializer.Deserialize<T>(json), null);
+            return new ApiResult<T>(JsonSerializer.Deserialize<T>(json, options), null);
         }
         catch (Exception ex)
         {

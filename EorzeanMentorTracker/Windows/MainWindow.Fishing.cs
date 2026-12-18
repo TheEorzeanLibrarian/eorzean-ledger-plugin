@@ -1,0 +1,450 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Textures;
+using Dalamud.Utility;
+using EorzeanMentorTracker.Services;
+
+namespace EorzeanMentorTracker.Windows;
+
+public partial class MainWindow
+{
+    private const int FishPage = 100;
+    private static readonly Vector4 OpenColor = new(0.45f, 0.85f, 0.45f, 1f);
+    private static readonly Vector4 Muted = new(0.65f, 0.65f, 0.65f, 1f);
+    private static readonly string[] FishKinds = ["All", "Fish", "Spearfishing", "Ocean fishing"];
+    private static readonly string[] FishKindIds = ["", "fish", "spearfish", "ocean"];
+    private static readonly Dictionary<string, string> Crafters = new()
+    {
+        ["CRP"] = "Carpenter", ["BSM"] = "Blacksmith", ["ARM"] = "Armorer", ["GSM"] = "Goldsmith",
+        ["LTW"] = "Leatherworker", ["WVR"] = "Weaver", ["ALC"] = "Alchemist", ["CUL"] = "Culinarian",
+    };
+
+    private string fishSearch = string.Empty;
+    private int fishKind;
+    private bool fishUncaught = true;
+    private bool fishOpenNow;
+    private bool fishBigOnly;
+    private int fishShown = FishPage;
+    private int? selectedFish;
+    private int? selectedBait;
+    private int selectedSpot;
+    private (int Fish, long Minute, List<FishWindow>? Windows) windowCache;
+
+    private void DrawFishingTab()
+    {
+        if (fishing.Reference == null && !fishing.Loading && fishing.Error == null)
+            _ = fishing.LoadAsync();
+        fishing.RefreshStatuses();
+        var now = Eorzea.NowMs;
+
+        DrawFishingHeader(now);
+        if (fishing.Error != null)
+            ImGui.TextColored(Warning, fishing.Error);
+        if (fishing.Reference == null)
+        {
+            ImGui.TextDisabled(fishing.Loading ? "Loading the Fishing Log..." : "Fishing Log not loaded.");
+            return;
+        }
+
+        var shown = FilteredFish(now);
+        DrawFishFilters(shown.Count);
+
+        var avail = ImGui.GetContentRegionAvail();
+        if (ImGui.BeginChild("FishList", new Vector2(avail.X * 0.48f, 0), true))
+            DrawFishList(shown, now);
+        ImGui.EndChild();
+        ImGui.SameLine();
+        if (ImGui.BeginChild("FishDetail", Vector2.Zero, true))
+        {
+            if (selectedBait is { } baitId && fishing.Baits.TryGetValue(baitId, out var bait))
+                DrawBaitDetail(bait, now);
+            else if ((selectedFish ?? shown.FirstOrDefault()?.Id) is { } fishId && fishing.Fish.TryGetValue(fishId, out var fish))
+                DrawFishDetail(fish, now);
+            else
+                ImGui.TextDisabled("Pick a fish to see how to catch it.");
+        }
+        ImGui.EndChild();
+    }
+
+    private void DrawFishingHeader(long now)
+    {
+        var busy = fishSync.IsBusy;
+        ImGui.BeginDisabled(busy || !Plugin.ClientState.IsLoggedIn);
+        if (ImGui.Button(busy ? "Syncing..." : "Sync now"))
+            _ = SyncFishAsync();
+        ImGui.EndDisabled();
+        ImGui.SameLine();
+        if (ImGui.Button("Open the Fishing Log"))
+            Util.OpenLink($"{SiteBaseUrl()}/fishing");
+        ImGui.SameLine();
+        var clock = $"Eorzea time {Eorzea.FormatTime(now)}";
+        ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), ImGui.GetWindowContentRegionMax().X - ImGui.CalcTextSize(clock).X));
+        ImGui.TextUnformatted(clock);
+
+        var caught = fishing.Reference?.Fish.Count(f => fishing.IsCaught(f.Id)) ?? 0;
+        var total = fishing.Reference?.Fish.Length ?? 0;
+        ImGui.TextWrapped(total > 0 ? $"{caught} / {total} caught (game fish log and the website). {fishSync.Status}" : fishSync.Status);
+
+        if (!ImGui.CollapsingHeader("Bite time sharing"))
+            return;
+        var share = Plugin.Configuration.SharesBiteTimes();
+        if (ImGui.Checkbox("Share bite times with the Fishing Log", ref share))
+        {
+            Plugin.Configuration.ShareBiteTimes = share;
+            Plugin.Configuration.Save();
+        }
+        ImGui.TextDisabled("On while fish sync is on, unless you turn it off here. Each landed fish sends its bait and bite time; escaped fish are not sent.");
+        ImGui.TextUnformatted(biteTimer.LastBite is { } last ? $"Last bite: {last}" : "No bite recorded this session.");
+        ImGui.TextUnformatted($"Waiting to send: {biteTimer.Queued}   Sent this session: {biteTimer.Sent}");
+        if (biteTimer.Error != null)
+            ImGui.TextColored(Warning, biteTimer.Error);
+        if (biteTimer.Queued > 0 && ImGui.SmallButton("Send now"))
+            _ = biteTimer.FlushAsync();
+    }
+
+    private async System.Threading.Tasks.Task SyncFishAsync()
+    {
+        await fishSync.SyncAsync(force: true);
+        await fishing.LoadAsync();
+    }
+
+    private void DrawFishFilters(int count)
+    {
+        ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.35f);
+        if (ImGui.InputTextWithHint("##FishSearch", "Search fish, spot or bait", ref fishSearch, 100))
+            fishShown = FishPage;
+        ImGui.SameLine();
+        ImGui.SetNextItemWidth(140);
+        if (ImGui.Combo("##FishKind", ref fishKind, FishKinds, FishKinds.Length))
+            fishShown = FishPage;
+        ImGui.SameLine();
+        ImGui.Checkbox("Not caught", ref fishUncaught);
+        ImGui.SameLine();
+        ImGui.Checkbox("Open now", ref fishOpenNow);
+        ImGui.SameLine();
+        ImGui.Checkbox("Big fish", ref fishBigOnly);
+        ImGui.SameLine();
+        ImGui.TextDisabled($"{count} fish");
+    }
+
+    private List<FishInfo> FilteredFish(long now)
+    {
+        var kind = FishKindIds[fishKind];
+        var query = fishSearch.Trim();
+        var statuses = fishing.Statuses;
+        return fishing.Reference!.Fish
+            .Where(f => fishing.IsCaught(f.Id) || !websiteSettings.IsSpoiler(f.Patch))
+            .Where(f => kind.Length == 0 || f.Kind == kind)
+            .Where(f => !fishUncaught || !fishing.IsCaught(f.Id))
+            .Where(f => !fishBigOnly || f.BigFish)
+            .Where(f => !fishOpenNow || statuses.GetValueOrDefault(f.Id).State is FishState.Open or FishState.Always)
+            .Where(f => query.Length == 0
+                        || f.Name.Contains(query, StringComparison.OrdinalIgnoreCase)
+                        || (f.SpotIds.Length > 0 && fishing.SpotLabel(f.SpotIds[0]).Contains(query, StringComparison.OrdinalIgnoreCase))
+                        || f.Conditions.BaitChain.Concat(f.Conditions.AltBaits ?? []).Any(id => fishing.ItemName(id).Contains(query, StringComparison.OrdinalIgnoreCase)))
+            .OrderBy(f => FishingService.Rank(statuses.GetValueOrDefault(f.Id), now))
+            .ThenBy(f => f.Name)
+            .ToList();
+    }
+
+    private void DrawFishList(List<FishInfo> shown, long now)
+    {
+        var size = ImGui.GetTextLineHeightWithSpacing() * 1.6f;
+        if (!ImGui.BeginTable("FishTable", 3, ImGuiTableFlags.RowBg | ImGuiTableFlags.BordersInnerH))
+            return;
+        ImGui.TableSetupColumn("##Icon", ImGuiTableColumnFlags.WidthFixed, size);
+        ImGui.TableSetupColumn("Fish", ImGuiTableColumnFlags.WidthStretch);
+        ImGui.TableSetupColumn("Status", ImGuiTableColumnFlags.WidthFixed);
+        foreach (var fish in shown.Take(fishShown))
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            DrawIcon(fish.Icon, size);
+            ImGui.TableNextColumn();
+            var caught = fishing.IsCaught(fish.Id);
+            if (caught)
+                ImGui.PushStyleColor(ImGuiCol.Text, Collected);
+            var label = fish.BigFish ? $"{fish.Name}  (big fish)" : fish.Name;
+            if (ImGui.Selectable($"{label}##fish{fish.Id}", selectedFish == fish.Id && selectedBait == null, ImGuiSelectableFlags.SpanAllColumns))
+                SelectFish(fish, flag: true);
+            if (caught)
+                ImGui.PopStyleColor();
+            ImGui.TextDisabled(fish.SpotIds.Length > 0 ? $"{fishing.SpotLabel(fish.SpotIds[0])} · {fish.Patch}" : fish.Patch);
+            ImGui.TableNextColumn();
+            DrawStatus(fishing.Statuses.GetValueOrDefault(fish.Id), now);
+        }
+        ImGui.EndTable();
+        if (shown.Count > fishShown && ImGui.Button($"Show {Math.Min(FishPage, shown.Count - fishShown)} more", new Vector2(-1, 0)))
+            fishShown += FishPage;
+    }
+
+    private void SelectFish(FishInfo fish, bool flag)
+    {
+        selectedFish = fish.Id;
+        selectedBait = null;
+        selectedSpot = 0;
+        if (flag && fish.SpotIds.Length > 0 && fishing.Spots.TryGetValue(fish.SpotIds[0], out var spot))
+            fishing.OpenSpotMap(spot);
+    }
+
+    private static void DrawStatus(FishStatus status, long now)
+    {
+        var text = FishingService.StatusText(status, now);
+        if (status.State == FishState.Open)
+            ImGui.TextColored(OpenColor, text);
+        else if (status.State == FishState.Unknown)
+            ImGui.TextColored(Muted, text);
+        else
+            ImGui.TextUnformatted(text);
+    }
+
+    private static void DrawIcon(uint iconId, float size)
+    {
+        if (iconId == 0)
+        {
+            ImGui.Dummy(new Vector2(size));
+            return;
+        }
+        ImGui.Image(Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(iconId)).GetWrapOrEmpty().Handle, new Vector2(size));
+    }
+
+    private void DrawFishDetail(FishInfo fish, long now)
+    {
+        DrawIcon(fish.Icon, 48);
+        ImGui.SameLine();
+        ImGui.BeginGroup();
+        ImGui.TextDisabled($"{KindLabel(fish.Kind)} · Patch {fish.Patch}{(fish.BigFish ? " · Big fish" : "")}");
+        ImGui.TextUnformatted(fish.Name);
+        if (fishing.IsCaught(fish.Id))
+            ImGui.TextColored(Collected, "Caught");
+        else
+            ImGui.TextDisabled("Not caught yet");
+        ImGui.EndGroup();
+
+        var windows = CachedWindows(fish, now);
+        DrawStatus(FishingService.Status(fish, windows, now), now);
+        ImGui.SameLine();
+        if (ImGui.SmallButton("Website"))
+            Util.OpenLink($"{SiteBaseUrl()}/fishing/{Slugify(fish.Name)}-{fish.Id}");
+
+        DrawFishSpots(fish);
+
+        ImGui.Separator();
+        ImGui.TextUnformatted("How to catch it");
+        DrawBaitChain(fish);
+        var steps = fishing.CatchSteps(fish);
+        if (steps.Count == 0)
+            ImGui.TextDisabled("No catch details recorded yet.");
+        for (var i = 0; i < steps.Count; i++)
+            ImGui.TextWrapped($"{i + 1}. {steps[i]}");
+
+        var facts = FishFacts(fish).ToList();
+        if (facts.Count > 0 && ImGui.BeginTable("FishFacts", 2))
+        {
+            foreach (var (label, value) in facts)
+            {
+                ImGui.TableNextColumn();
+                ImGui.TextDisabled(label);
+                ImGui.TextWrapped(value);
+            }
+            ImGui.EndTable();
+        }
+
+        if (windows is { Count: > 0 })
+        {
+            ImGui.Separator();
+            ImGui.TextUnformatted("Next windows (your time)");
+            foreach (var w in windows)
+                ImGui.TextUnformatted($"{DateTimeOffset.FromUnixTimeMilliseconds(w.Start).LocalDateTime:ddd HH:mm}   {Eorzea.FormatCountdown(w.End - w.Start)}");
+        }
+
+        if (!string.IsNullOrEmpty(fish.Description))
+        {
+            ImGui.Separator();
+            ImGui.PushStyleColor(ImGuiCol.Text, Muted);
+            ImGui.TextWrapped(fish.Description);
+            ImGui.PopStyleColor();
+        }
+    }
+
+    private List<FishWindow>? CachedWindows(FishInfo fish, long now)
+    {
+        var minute = now / 60_000;
+        if (windowCache.Fish != fish.Id || windowCache.Minute != minute)
+            windowCache = (fish.Id, minute, fishing.Windows(fish, now, 5));
+        return windowCache.Windows;
+    }
+
+    private void DrawFishSpots(FishInfo fish)
+    {
+        var spots = fish.SpotIds.Select(id => fishing.Spots.GetValueOrDefault(id)).OfType<FishingSpotInfo>().ToList();
+        if (spots.Count == 0)
+            return;
+        selectedSpot = Math.Clamp(selectedSpot, 0, spots.Count - 1);
+        var spot = spots[selectedSpot];
+        ImGui.TextDisabled("Where");
+        if (spots.Count > 1)
+        {
+            ImGui.SetNextItemWidth(-90);
+            var labels = spots.Select(s => fishing.SpotLabel(s.Id)).ToArray();
+            if (ImGui.Combo("##FishSpot", ref selectedSpot, labels, labels.Length))
+                fishing.OpenSpotMap(spots[selectedSpot]);
+        }
+        else
+        {
+            ImGui.TextWrapped(fishing.SpotLabel(spot.Id));
+        }
+        if (!fishing.CanFlag(spot))
+            return;
+        ImGui.SameLine();
+        if (ImGui.SmallButton($"Map flag##spot{spot.Id}"))
+            fishing.OpenSpotMap(spot);
+        ImGui.TextDisabled($"X {spot.MapX:0.0}, Y {spot.MapY:0.0}");
+    }
+
+    private void DrawBaitChain(FishInfo fish)
+    {
+        var chain = fish.Conditions.BaitChain;
+        for (var i = 0; i < chain.Length; i++)
+        {
+            if (i > 0)
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled("->");
+                ImGui.SameLine();
+            }
+            DrawItemLink(chain[i]);
+            if (i > 0)
+                continue;
+            foreach (var alt in fish.Conditions.AltBaits ?? [])
+            {
+                ImGui.SameLine();
+                ImGui.TextDisabled("or");
+                ImGui.SameLine();
+                DrawItemLink(alt);
+            }
+        }
+        if (chain.Length == 0)
+            return;
+        ImGui.SameLine();
+        ImGui.TextDisabled("->");
+        ImGui.SameLine();
+        DrawIcon(fish.Icon, 24);
+        ImGui.SameLine();
+        ImGui.TextUnformatted($"{fish.Name} {FishingService.TugMarks.GetValueOrDefault(fish.Conditions.Tug ?? "", "")}");
+    }
+
+    // A bait opens its sources; a mooched fish opens that fish.
+    private void DrawItemLink(int id)
+    {
+        DrawIcon(fishing.ItemIcon(id), 24);
+        ImGui.SameLine();
+        if (!ImGui.SmallButton($"{fishing.ItemName(id)}##item{id}"))
+            return;
+        if (fishing.Fish.TryGetValue(id, out var fish))
+            SelectFish(fish, flag: true);
+        else
+            selectedBait = id;
+    }
+
+    private IEnumerable<(string, string)> FishFacts(FishInfo fish)
+    {
+        var c = fish.Conditions;
+        if (fish.Kind != "ocean")
+        {
+            yield return ("Eorzea time", Eorzea.HasHourWindow(c) ? $"{Eorzea.FormatHour(c.StartHour ?? 0)}-{Eorzea.FormatHour(c.EndHour ?? 24)}" : "Any time");
+            yield return ("Weather", c.Weather is { Length: > 0 } w ? string.Join(", ", w.Select(id => fishing.WeatherNames.GetValueOrDefault(id, $"#{id}"))) : "Any");
+        }
+        if (c.FishEyes == true)
+            yield return ("Fish Eyes works", "Yes");
+        if (c.Collectable == true)
+            yield return ("Collectable", "Yes");
+        if (c.Points is { } points)
+            yield return ("Points", points.ToString());
+    }
+
+    private static string KindLabel(string kind) => kind switch
+    {
+        "spearfish" => "Spearfishing",
+        "ocean" => "Ocean fishing",
+        _ => "Fish",
+    };
+
+    private void DrawBaitDetail(FishingBaitInfo bait, long now)
+    {
+        if (selectedFish is { } back && fishing.Fish.TryGetValue(back, out var backFish) && ImGui.SmallButton($"< Back to {backFish.Name}"))
+        {
+            selectedBait = null;
+            return;
+        }
+        DrawIcon(bait.Icon, 48);
+        ImGui.SameLine();
+        ImGui.BeginGroup();
+        ImGui.TextDisabled("Fishing bait");
+        ImGui.TextUnformatted(bait.Name);
+        if (ImGui.SmallButton("Website"))
+            Util.OpenLink($"{SiteBaseUrl()}/fishing/bait/{Slugify(bait.Name)}-{bait.Id}");
+        ImGui.EndGroup();
+        if (!string.IsNullOrEmpty(bait.Description))
+            ImGui.TextWrapped(bait.Description);
+
+        ImGui.Separator();
+        ImGui.TextUnformatted("Where to get it");
+        var sources = bait.Sources;
+        var vendors = (sources.VendorIds ?? []).Select(id => fishing.Npcs.GetValueOrDefault(id)).OfType<FishingNpcInfo>().ToList();
+        if (sources.Gil is { } gil && vendors.Count > 0)
+        {
+            DrawIcon(65002, 20);
+            ImGui.SameLine();
+            ImGui.TextUnformatted($"{gil:N0} gil each. Click a merchant to flag them on the map.");
+            foreach (var npc in vendors)
+                DrawNpc(npc);
+        }
+        foreach (var shop in sources.Shops ?? [])
+        {
+            DrawIcon(shop.CurrencyIcon, 20);
+            ImGui.SameLine();
+            ImGui.TextUnformatted($"{shop.Amount} × {shop.CurrencyName ?? fishing.ItemName(shop.CurrencyId)} for {shop.Quantity}");
+            foreach (var npc in shop.NpcIds.Select(id => fishing.Npcs.GetValueOrDefault(id)).OfType<FishingNpcInfo>())
+                DrawNpc(npc);
+        }
+        foreach (var craft in sources.Crafts ?? [])
+        {
+            ImGui.TextUnformatted($"Crafted by {Crafters.GetValueOrDefault(craft.Job, craft.Job)} (level {craft.Level}){(craft.Yield > 1 ? $", makes {craft.Yield}" : "")}");
+            foreach (var ingredient in craft.Ingredients)
+            {
+                DrawIcon(ingredient.Icon, 20);
+                ImGui.SameLine();
+                ImGui.TextUnformatted($"{ingredient.Amount} × {ingredient.Name}");
+            }
+        }
+        if (vendors.Count == 0 && (sources.Shops?.Length ?? 0) == 0 && (sources.Crafts?.Length ?? 0) == 0)
+            ImGui.TextDisabled("No source recorded.");
+
+        var catches = fishing.Reference!.Fish.Where(f => FishingService.StartBaits(f.Conditions).Contains(bait.Id)).OrderBy(f => f.Name).ToList();
+        if (catches.Count == 0)
+            return;
+        ImGui.Separator();
+        ImGui.TextUnformatted($"Fish caught with this bait ({catches.Count})");
+        foreach (var fish in catches)
+        {
+            DrawIcon(fish.Icon, 20);
+            ImGui.SameLine();
+            if (ImGui.Selectable($"{fish.Name}##baitfish{fish.Id}"))
+                SelectFish(fish, flag: true);
+            ImGui.SameLine(ImGui.GetContentRegionAvail().X - 150);
+            DrawStatus(fishing.Statuses.GetValueOrDefault(fish.Id), now);
+        }
+    }
+
+    private void DrawNpc(FishingNpcInfo npc)
+    {
+        var where = fishing.PlaceName(npc.PlaceId);
+        var coords = npc.MapX is { } x && npc.MapY is { } y ? $" (X {x:0.0}, Y {y:0.0})" : "";
+        if (ImGui.Selectable($"    {npc.Name}, {where}{coords}##npc{npc.Id}") && !fishing.OpenNpcMap(npc))
+            Plugin.ChatGui.PrintError($"[Eorzean Ledger] No map position for {npc.Name}.");
+    }
+}

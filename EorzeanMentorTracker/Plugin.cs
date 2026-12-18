@@ -19,6 +19,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
+    [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
     private const string CommandName = "/eorzeanledger";
@@ -43,6 +44,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly WebsiteSettingsService websiteSettingsService;
     private readonly FishSyncService fishSyncService;
     private readonly BiteTimerService biteTimerService;
+    private readonly FishingService fishingService;
 
     public Plugin()
     {
@@ -64,9 +66,10 @@ public sealed class Plugin : IDalamudPlugin
         websiteSettingsService = new WebsiteSettingsService(apiClient, msqSyncService);
         fishSyncService = new FishSyncService(apiClient);
         biteTimerService = new BiteTimerService(apiClient);
+        fishingService = new FishingService(apiClient, fishSyncService);
 
         configWindow = new ConfigWindow(this, apiClient, baselineImportService);
-        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService, fishSyncService, biteTimerService);
+        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService, fishSyncService, biteTimerService, fishingService);
 
         WindowSystem.AddWindow(configWindow);
         WindowSystem.AddWindow(mainWindow);
