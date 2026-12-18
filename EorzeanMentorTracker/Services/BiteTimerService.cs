@@ -115,7 +115,7 @@ public sealed class BiteTimerService : IDisposable
     {
         var name = Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Item>().GetRowOrDefault(fish)?.Name.ExtractText() ?? $"#{fish}";
         LastBite = $"{name}: {bite.BiteMs / 1000.0:0.0}s";
-        if (!Plugin.Configuration.ShareBiteTimes || bite.BaitId == 0 || bite.BiteMs is < MinBiteMs or > MaxBiteMs)
+        if (!Plugin.Configuration.SharesBiteTimes() || bite.BaitId == 0 || bite.BiteMs is < MinBiteMs or > MaxBiteMs)
             return;
         lock (queueLock)
         {

@@ -35,8 +35,11 @@ public class Configuration : IPluginConfiguration
     /// <summary>Push the fish and spearfish log on login, after each zone change and after new catches.</summary>
     public bool AutoSyncFish { get; set; } = true;
 
-    /// <summary>Send how long each landed fish took to bite, so the website can show bite times.</summary>
-    public bool ShareBiteTimes { get; set; } = true;
+    /// <summary>The player's own choice on sharing bite times; null until they make one.</summary>
+    public bool? ShareBiteTimes { get; set; }
+
+    /// <summary>Bite times follow fish sync until the player chooses otherwise.</summary>
+    public bool SharesBiteTimes() => ShareBiteTimes ?? AutoSyncFish;
 
     /// <summary>Dev-only: tracks whatever duty starts next, roulette or not, so a quick Guildhest can stand in for a real Mentor pop during testing. Leave off outside development; it submits non-Mentor runs.</summary>
     public bool DevModeTrackAnyDuty { get; set; }

@@ -123,14 +123,14 @@ public class ConfigWindow : Window, IDisposable
             Plugin.Configuration.Save();
         }
 
-        var shareBites = Plugin.Configuration.ShareBiteTimes;
+        var shareBites = Plugin.Configuration.SharesBiteTimes();
         if (ImGui.Checkbox("Share bite times with the Fishing Log", ref shareBites))
         {
             Plugin.Configuration.ShareBiteTimes = shareBites;
             Plugin.Configuration.Save();
         }
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("Sends the fish, the bait and how long it took to bite for each fish you land. The website shows the combined times on every fish.");
+            ImGui.SetTooltip("Sends the fish, the bait and how long it took to bite for each fish you land. The website shows the combined times on every fish. Follows fish sync until you change it.");
 
         ImGui.Separator();
         ImGui.TextWrapped("One-time baseline: how many Mentor Roulette runs you'd already cleared " +

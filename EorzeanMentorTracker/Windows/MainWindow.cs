@@ -555,13 +555,13 @@ public class MainWindow : Window, IDisposable
         ImGui.Spacing();
         ImGui.Separator();
         ImGui.TextUnformatted("Bite times");
-        var share = Plugin.Configuration.ShareBiteTimes;
+        var share = Plugin.Configuration.SharesBiteTimes();
         if (ImGui.Checkbox("Share bite times with the Fishing Log", ref share))
         {
             Plugin.Configuration.ShareBiteTimes = share;
             Plugin.Configuration.Save();
         }
-        ImGui.TextDisabled("Each landed fish sends its bait and how long it took to bite. Escaped fish are not sent.");
+        ImGui.TextDisabled("On while fish sync is on, unless you turn it off here. Each landed fish sends its bait and bite time; escaped fish are not sent.");
         ImGui.TextUnformatted(biteTimer.LastBite is { } last ? $"Last bite: {last}" : "No bite recorded this session.");
         ImGui.TextUnformatted($"Waiting to send: {biteTimer.Queued}   Sent this session: {biteTimer.Sent}");
         if (biteTimer.Error != null)

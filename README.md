@@ -34,8 +34,8 @@ ledger up to date while you play: Mentor runs, mounts, achievements and main sce
 - Syncs your fish log and spearfish log to the website's Fishing Log: on login, after zone
   changes and shortly after a new log entry.
 - Times every cast from the line landing to the bite and, once the fish is landed, sends the fish,
-  bait and bite time so the website can show bite times per bait. Escaped fish are not sent, and
-  you can turn this off in the Fishing tab or in Settings.
+  bait and bite time so the website can show bite times per bait. Escaped fish are not sent. It is
+  on while fish sync is on and off when it is off, until you change it in the Fishing tab or Settings.
 
 ### General
 - An overview of every sync, with a **Sync everything** button.
