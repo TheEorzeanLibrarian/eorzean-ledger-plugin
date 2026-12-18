@@ -46,6 +46,25 @@ public sealed record PluginMountsPushResponse(
     [property: JsonPropertyName("newly_collected_count")] int NewlyCollectedCount,
     [property: JsonPropertyName("unknown_ids")] uint[] UnknownIds);
 
+public sealed record PluginFishPayload(
+    [property: JsonPropertyName("caught_ids")] uint[] CaughtIds);
+
+public sealed record PluginFishPushResponse(
+    [property: JsonPropertyName("newly_caught_count")] int NewlyCaughtCount,
+    [property: JsonPropertyName("unknown_ids")] uint[] UnknownIds);
+
+public sealed record BiteReport(
+    [property: JsonPropertyName("fish_id")] uint FishId,
+    [property: JsonPropertyName("bait_id")] uint BaitId,
+    [property: JsonPropertyName("bite_ms")] int BiteMs,
+    [property: JsonPropertyName("tug")] string? Tug);
+
+public sealed record PluginBitesPayload(
+    [property: JsonPropertyName("bites")] BiteReport[] Bites);
+
+public sealed record PluginBitesResponse(
+    [property: JsonPropertyName("accepted")] int Accepted);
+
 public sealed record MentorRun(
     [property: JsonPropertyName("id")] int Id,
     [property: JsonPropertyName("duty_name")] string DutyName,
@@ -226,6 +245,12 @@ public sealed class ApiClient : IDisposable
 
     public Task<ApiResult<PluginMountsPushResponse>> PushMountsAsync(uint[] collectedIds) =>
         SendAsync<PluginMountsPushResponse>(HttpMethod.Post, "plugin/mounts", new PluginMountsPayload(collectedIds));
+
+    public Task<ApiResult<PluginFishPushResponse>> PushFishAsync(uint[] caughtIds) =>
+        SendAsync<PluginFishPushResponse>(HttpMethod.Post, "plugin/fish", new PluginFishPayload(caughtIds));
+
+    public Task<ApiResult<PluginBitesResponse>> PushBitesAsync(BiteReport[] bites) =>
+        SendAsync<PluginBitesResponse>(HttpMethod.Post, "plugin/fish/bites", new PluginBitesPayload(bites));
 
     public Task<ApiResult<PluginMentorResponse>> GetMentorAsync() =>
         SendAsync<PluginMentorResponse>(HttpMethod.Get, "plugin/mentor");

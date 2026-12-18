@@ -116,6 +116,22 @@ public class ConfigWindow : Window, IDisposable
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("The game only loads achievement data when asked. This asks for it on login, like opening the Achievements window, without opening it.");
 
+        var autoSyncFish = Plugin.Configuration.AutoSyncFish;
+        if (ImGui.Checkbox("Sync the fish log automatically (on login, zone change and new catches)", ref autoSyncFish))
+        {
+            Plugin.Configuration.AutoSyncFish = autoSyncFish;
+            Plugin.Configuration.Save();
+        }
+
+        var shareBites = Plugin.Configuration.ShareBiteTimes;
+        if (ImGui.Checkbox("Share bite times with the Fishing Log", ref shareBites))
+        {
+            Plugin.Configuration.ShareBiteTimes = shareBites;
+            Plugin.Configuration.Save();
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Sends the fish, the bait and how long it took to bite for each fish you land. The website shows the combined times on every fish.");
+
         ImGui.Separator();
         ImGui.TextWrapped("One-time baseline: how many Mentor Roulette runs you'd already cleared " +
                            "before installing this plugin. This is only ever submitted once.");

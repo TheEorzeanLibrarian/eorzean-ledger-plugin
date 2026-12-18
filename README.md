@@ -30,6 +30,13 @@ ledger up to date while you play: Mentor runs, mounts, achievements and main sce
 ### Scenario
 - Syncs your main scenario quest progress and shows your latest completed quest.
 
+### Fishing
+- Syncs your fish log and spearfish log to the website's Fishing Log: on login, after zone
+  changes and shortly after a new log entry.
+- Times every cast from the line landing to the bite and, once the fish is landed, sends the fish,
+  bait and bite time so the website can show bite times per bait. Escaped fish are not sent, and
+  you can turn this off in the Fishing tab or in Settings.
+
 ### General
 - An overview of every sync, with a **Sync everything** button.
 - Website settings in game: which sections and Mentor stats your public profile shows.
@@ -46,6 +53,7 @@ ledger up to date while you play: Mentor runs, mounts, achievements and main sce
 | `/el mounts` | The Mounts tab |
 | `/el achievements` (or `/el ach`) | The Achievements tab |
 | `/el msq` (or `/el scenario`) | The Scenario tab |
+| `/el fishing` (or `/el fish`) | The Fishing tab |
 | `/el settings` | The settings window |
 
 ## Installing
