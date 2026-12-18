@@ -35,14 +35,18 @@ public partial class MainWindow
 
     private void DrawFishingTab()
     {
-        if (fishing.Reference == null && !fishing.Loading && fishing.Error == null)
-            _ = fishing.LoadAsync();
+        fishing.EnsureLoaded();
         fishing.RefreshStatuses();
         var now = Eorzea.NowMs;
 
         DrawFishingHeader(now);
         if (fishing.Error != null)
+        {
             ImGui.TextColored(Warning, fishing.Error);
+            ImGui.SameLine();
+            if (ImGui.SmallButton("Retry"))
+                _ = fishing.LoadAsync();
+        }
         if (fishing.Reference == null)
         {
             ImGui.TextDisabled(fishing.Loading ? "Loading the Fishing Log..." : "Fishing Log not loaded.");
@@ -77,7 +81,10 @@ public partial class MainWindow
             _ = SyncFishAsync();
         ImGui.EndDisabled();
         ImGui.SameLine();
-        if (ImGui.Button("Open the Fishing Log"))
+        if (ImGui.Button("Fishing Log"))
+            OpenGameFishingLog();
+        ImGui.SameLine();
+        if (ImGui.Button("Fishing Log (website)"))
             Util.OpenLink($"{SiteBaseUrl()}/fishing");
         ImGui.SameLine();
         var clock = $"Eorzea time {Eorzea.FormatTime(now)}";
@@ -104,6 +111,10 @@ public partial class MainWindow
         if (biteTimer.Queued > 0 && ImGui.SmallButton("Send now"))
             _ = biteTimer.FlushAsync();
     }
+
+    // MainCommand 29 is the game's own Fishing Log, the same as opening it from the main menu.
+    private static unsafe void OpenGameFishingLog() =>
+        FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance()->ExecuteMainCommand(29);
 
     private async System.Threading.Tasks.Task SyncFishAsync()
     {

@@ -240,6 +240,7 @@ public sealed class FishingService
     private readonly ApiClient apiClient;
     private readonly FishSyncService fishSync;
     private int loading;
+    private string? loadedFrom;
     private Dictionary<uint, uint>? placeTerritories;
     private DateTime nextStatus;
     private int statusBusy;
@@ -265,10 +266,25 @@ public sealed class FishingService
 
     public bool IsCaught(int fishId) => WebsiteCaught.Contains(fishId) || fishSync.CaughtIds.Contains((uint)fishId);
 
+    /// <summary>Loads once per API address, so switching to a dev server reloads; an error waits for Retry.</summary>
+    public void EnsureLoaded()
+    {
+        if (loadedFrom != Plugin.Configuration.ApiBaseUrl)
+        {
+            Reference = null;
+            Error = null;
+            WebsiteCaught = [];
+            Statuses = [];
+        }
+        if (Reference == null && Error == null && !Loading)
+            _ = LoadAsync();
+    }
+
     public async Task LoadAsync()
     {
         if (Interlocked.Exchange(ref loading, 1) == 1)
             return;
+        loadedFrom = Plugin.Configuration.ApiBaseUrl;
         try
         {
             if (Reference == null)
