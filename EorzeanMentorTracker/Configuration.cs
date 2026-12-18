@@ -24,6 +24,9 @@ public class Configuration : IPluginConfiguration
     public bool EnableTracking { get; set; } = true;
 
     /// <summary>Push unlocked mounts to the website on login and after each zone change.</summary>
+    /// <summary>Plugin look: the website's light or dark book style, or Dalamud's own.</summary>
+    public Windows.UiTheme UiTheme { get; set; } = Windows.UiTheme.Light;
+
     public bool AutoSyncMounts { get; set; } = true;
 
     /// <summary>Ask the server for completed achievements on login (no window needed), then push them.</summary>

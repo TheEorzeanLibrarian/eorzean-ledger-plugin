@@ -16,8 +16,8 @@ namespace EorzeanMentorTracker.Windows;
 
 public partial class MainWindow : Window, IDisposable
 {
-    private static readonly Vector4 Warning = Theme.InkRed;
-    private static readonly Vector4 Collected = Theme.InkGreen;
+    private static Vector4 Warning => Theme.Bad;
+    private static Vector4 Collected => Theme.Good;
 
     private readonly Plugin plugin;
     private readonly DutyTrackingService dutyTrackingService;
@@ -107,8 +107,8 @@ public partial class MainWindow : Window, IDisposable
         ImGui.SameLine();
         if (ImGui.BeginChild("Section", Vector2.Zero))
         {
-            using (Plugin.Theme.Heading.Push())
-                ImGui.TextColored(Theme.Leather, section);
+            using (Plugin.Theme.PushHeading())
+                ImGui.TextColored(Theme.Accent, section);
             switch (section)
             {
                 case "General": DrawGeneralTab(); break;
@@ -124,8 +124,8 @@ public partial class MainWindow : Window, IDisposable
 
     private void DrawHeader()
     {
-        using (Plugin.Theme.Title.Push())
-            ImGui.TextColored(Theme.Leather, "Eorzean Ledger");
+        using (Plugin.Theme.PushTitle())
+            ImGui.TextColored(Theme.Accent, "Eorzean Ledger");
         var linked = Plugin.Configuration.LinkedCharacterName;
         var who = string.IsNullOrEmpty(linked) ? "Not connected yet" : linked;
         var settingsWidth = ImGui.CalcTextSize("Settings").X + ImGui.GetStyle().FramePadding.X * 2;
@@ -138,7 +138,7 @@ public partial class MainWindow : Window, IDisposable
 
         var start = ImGui.GetCursorScreenPos();
         var width = ImGui.GetContentRegionAvail().X;
-        ImGui.GetWindowDrawList().AddLine(start, start + new Vector2(width, 0), ImGui.GetColorU32(Theme.Gilt), 1.5f);
+        ImGui.GetWindowDrawList().AddLine(start, start + new Vector2(width, 0), ImGui.GetColorU32(Theme.Rule), 1.5f);
         ImGui.Dummy(new Vector2(0, 4));
     }
 
@@ -150,14 +150,14 @@ public partial class MainWindow : Window, IDisposable
         var pos = ImGui.GetCursorScreenPos();
         ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(0, 0.5f));
         if (!active)
-            ImGui.PushStyleColor(ImGuiCol.Text, Theme.Sepia);
+            ImGui.PushStyleColor(ImGuiCol.Text, Theme.Muted);
         if (ImGui.Selectable($"   {name}##nav", active, ImGuiSelectableFlags.None, new Vector2(0, height)))
             section = name;
         if (!active)
             ImGui.PopStyleColor();
         ImGui.PopStyleVar();
         if (active)
-            ImGui.GetWindowDrawList().AddRectFilled(pos, pos + new Vector2(3 * ImGuiHelpers.GlobalScale, height), ImGui.GetColorU32(Theme.Gilt));
+            ImGui.GetWindowDrawList().AddRectFilled(pos, pos + new Vector2(3 * ImGuiHelpers.GlobalScale, height), ImGui.GetColorU32(Theme.Rule));
     }
 
     /// <summary>Opens the window on the named section (one of the navigation labels).</summary>

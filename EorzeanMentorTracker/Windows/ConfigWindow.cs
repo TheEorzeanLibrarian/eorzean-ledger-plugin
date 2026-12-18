@@ -59,6 +59,12 @@ public class ConfigWindow : Window, IDisposable
             ImGui.EndTabItem();
         }
 
+        if (ImGui.BeginTabItem("Appearance"))
+        {
+            DrawAppearanceTab();
+            ImGui.EndTabItem();
+        }
+
         // Only Dev Plugin Location builds hit this; regular installs never see the tab.
         if (Plugin.IsDevInstall && ImGui.BeginTabItem("Dev"))
         {
@@ -67,6 +73,21 @@ public class ConfigWindow : Window, IDisposable
         }
 
         ImGui.EndTabBar();
+    }
+
+    private static readonly string[] ThemeNames = ["Dalamud (default)", "Eorzean Ledger, light", "Eorzean Ledger, dark"];
+    private static readonly UiTheme[] ThemeValues = [UiTheme.Dalamud, UiTheme.Light, UiTheme.Dark];
+
+    private static void DrawAppearanceTab()
+    {
+        var current = Array.IndexOf(ThemeValues, Plugin.Configuration.UiTheme);
+        ImGui.SetNextItemWidth(260);
+        if (ImGui.Combo("Theme", ref current, ThemeNames, ThemeNames.Length))
+        {
+            Plugin.Configuration.UiTheme = ThemeValues[current];
+            Plugin.Configuration.Save();
+        }
+        ImGui.TextWrapped("Light and dark use the website's book style and fonts. Dalamud keeps the standard plugin look.");
     }
 
     private void DrawGeneralTab()
@@ -148,7 +169,7 @@ public class ConfigWindow : Window, IDisposable
 
         if (Plugin.Configuration.BaselineSet)
         {
-            ImGui.TextColored(Theme.InkGreen, "Baseline already set for this character.");
+            ImGui.TextColored(Theme.Good, "Baseline already set for this character.");
         }
         else
         {
@@ -178,7 +199,7 @@ public class ConfigWindow : Window, IDisposable
 
     private void DrawDevTab()
     {
-        ImGui.TextColored(Theme.InkRed,
+        ImGui.TextColored(Theme.Bad,
             "NEVER USE THIS IF YOU ARE NOT A DEVELOPER OF THIS PLUGIN!");
         ImGui.TextWrapped("This tab only exists because Dalamud loaded this build from a Dev " +
                            "Plugin Location. It won't appear for anyone who installed the plugin " +

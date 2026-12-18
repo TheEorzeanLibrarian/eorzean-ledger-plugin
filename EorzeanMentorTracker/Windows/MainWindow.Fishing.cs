@@ -12,8 +12,8 @@ namespace EorzeanMentorTracker.Windows;
 public partial class MainWindow
 {
     private const int FishPage = 100;
-    private static readonly Vector4 OpenColor = Theme.InkGreen;
-    private static readonly Vector4 Muted = Theme.SepiaFaint;
+    private static Vector4 OpenColor => Theme.Good;
+    private static Vector4 Muted => Theme.Faint;
     private static readonly string[] FishKinds = ["All", "Fish", "Spearfishing", "Ocean fishing"];
     private static readonly string[] FishKindIds = ["", "fish", "spearfish", "ocean"];
     private static readonly Dictionary<string, string> Crafters = new()
@@ -95,7 +95,7 @@ public partial class MainWindow
 
     private static void MutedWrapped(string text)
     {
-        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Sepia);
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Muted);
         ImGui.TextWrapped(text);
         ImGui.PopStyleColor();
     }
@@ -259,7 +259,7 @@ public partial class MainWindow
         ImGui.BeginGroup();
         ImGui.PushTextWrapPos(0);
         ImGui.TextDisabled($"{KindLabel(fish.Kind)} · Patch {fish.Patch}{(fish.BigFish ? " · Big fish" : "")}");
-        using (Plugin.Theme.Heading.Push())
+        using (Plugin.Theme.PushHeading())
             ImGui.TextWrapped(fish.Name);
         ImGui.PopTextWrapPos();
         if (fishing.IsCaught(fish.Id))
@@ -431,7 +431,7 @@ public partial class MainWindow
         ImGui.SameLine();
         ImGui.BeginGroup();
         ImGui.TextDisabled("Fishing bait");
-        using (Plugin.Theme.Heading.Push())
+        using (Plugin.Theme.PushHeading())
             ImGui.TextUnformatted(bait.Name);
         if (ImGui.SmallButton("Website"))
             Util.OpenLink($"{SiteBaseUrl()}/fishing/bait/{Slugify(bait.Name)}-{bait.Id}");
