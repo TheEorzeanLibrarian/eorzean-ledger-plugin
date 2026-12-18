@@ -30,6 +30,9 @@ public class Configuration : IPluginConfiguration
     /// <summary>Window background opacity, 0.2 to 1.</summary>
     public float BackgroundOpacity { get; set; } = 1f;
 
+    /// <summary>Fish alerts: fish Item id to real minutes before the window opens.</summary>
+    public System.Collections.Generic.Dictionary<int, int> FishAlerts { get; set; } = [];
+
     public bool AutoSyncMounts { get; set; } = true;
 
     /// <summary>Ask the server for completed achievements on login (no window needed), then push them.</summary>

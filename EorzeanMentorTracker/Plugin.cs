@@ -20,6 +20,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
     [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+    [PluginService] internal static IToastGui ToastGui { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
     private const string CommandName = "/eorzeanledger";
@@ -46,6 +47,7 @@ public sealed class Plugin : IDalamudPlugin
     private readonly FishSyncService fishSyncService;
     private readonly BiteTimerService biteTimerService;
     private readonly FishingService fishingService;
+    private readonly FishAlertService fishAlertService;
 
     public Plugin()
     {
@@ -69,9 +71,10 @@ public sealed class Plugin : IDalamudPlugin
         fishSyncService = new FishSyncService(apiClient);
         biteTimerService = new BiteTimerService(apiClient);
         fishingService = new FishingService(apiClient, fishSyncService);
+        fishAlertService = new FishAlertService(fishingService);
 
         configWindow = new ConfigWindow(this, apiClient, baselineImportService);
-        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService, fishSyncService, biteTimerService, fishingService);
+        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService, fishSyncService, biteTimerService, fishingService, fishAlertService);
 
         WindowSystem.AddWindow(configWindow);
         WindowSystem.AddWindow(mainWindow);
@@ -110,6 +113,7 @@ public sealed class Plugin : IDalamudPlugin
         msqSyncService.Dispose();
         fishSyncService.Dispose();
         biteTimerService.Dispose();
+        fishAlertService.Dispose();
         commendationTracker.Dispose();
         apiClient.Dispose();
         Theme.Dispose();

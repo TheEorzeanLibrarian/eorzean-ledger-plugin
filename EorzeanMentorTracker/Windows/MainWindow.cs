@@ -29,6 +29,7 @@ public partial class MainWindow : Window, IDisposable
     private readonly FishSyncService fishSync;
     private readonly BiteTimerService biteTimer;
     private readonly FishingService fishing;
+    private readonly FishAlertService fishAlerts;
 
     private ApiResult<PluginMentorResponse>? mentor;
     private bool mentorLoading;
@@ -40,7 +41,7 @@ public partial class MainWindow : Window, IDisposable
     private int selectedCategory = -1;
     private string? requestedTab;
 
-    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync, WebsiteSettingsService websiteSettings, FishSyncService fishSync, BiteTimerService biteTimer, FishingService fishing)
+    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync, WebsiteSettingsService websiteSettings, FishSyncService fishSync, BiteTimerService biteTimer, FishingService fishing, FishAlertService fishAlerts)
         : base("Eorzean Ledger###EorzeanMentorTrackerMain")
     {
         this.plugin = plugin;
@@ -53,6 +54,7 @@ public partial class MainWindow : Window, IDisposable
         this.fishSync = fishSync;
         this.biteTimer = biteTimer;
         this.fishing = fishing;
+        this.fishAlerts = fishAlerts;
 
         SizeConstraints = new WindowSizeConstraints
         {

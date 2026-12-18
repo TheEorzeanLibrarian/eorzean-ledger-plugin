@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface;
+using Dalamud.Interface.Components;
 using Dalamud.Interface.Textures;
 using Dalamud.Utility;
 using EorzeanMentorTracker.Services;
@@ -32,6 +33,7 @@ public partial class MainWindow
     private int? selectedFish;
     private int? selectedBait;
     private int selectedSpot;
+    private int? shownFish;
     private (int Fish, long Minute, List<FishWindow>? Windows) windowCache;
 
     private void DrawFishingTab()
@@ -293,6 +295,7 @@ public partial class MainWindow
 
     private void DrawFishDetail(FishInfo fish, long now)
     {
+        shownFish = fish.Id;
         DrawIcon(fish.Icon, 48);
         ImGui.SameLine();
         ImGui.BeginGroup();
@@ -308,7 +311,10 @@ public partial class MainWindow
         ImGui.EndGroup();
 
         var windows = CachedWindows(fish, now);
-        DrawStatus(FishingService.Status(fish, windows, now), now);
+        var status = FishingService.Status(fish, windows, now);
+        DrawStatus(status, now);
+        if (status.State is FishState.Open or FishState.Upcoming)
+            DrawAlertButtons(fish);
         ImGui.SameLine();
         if (ImGui.SmallButton("Website"))
             Util.OpenLink($"{SiteBaseUrl()}/fishing/{Slugify(fish.Name)}-{fish.Id}");
@@ -340,8 +346,22 @@ public partial class MainWindow
         {
             ImGui.Separator();
             ImGui.TextUnformatted("Next windows (your time)");
-            foreach (var w in windows)
-                ImGui.TextUnformatted($"{DateTimeOffset.FromUnixTimeMilliseconds(w.Start).LocalDateTime:ddd HH:mm}   {Eorzea.FormatCountdown(w.End - w.Start)}");
+            if (ImGui.BeginTable("FishWindows", 3, ImGuiTableFlags.BordersInnerH))
+            {
+                foreach (var w in windows.Where(w => w.End > now))
+                {
+                    ImGui.TableNextColumn();
+                    ImGui.TextUnformatted($"{DateTimeOffset.FromUnixTimeMilliseconds(w.Start).LocalDateTime:ddd HH:mm}");
+                    ImGui.TableNextColumn();
+                    if (w.Start <= now)
+                        ImGui.TextColored(OpenColor, $"open, {Eorzea.FormatCountdown(w.End - now)} left");
+                    else
+                        ImGui.TextUnformatted($"in {Eorzea.FormatCountdown(w.Start - now)}");
+                    ImGui.TableNextColumn();
+                    ImGui.TextDisabled($"lasts {Eorzea.FormatCountdown(w.End - w.Start)}");
+                }
+                ImGui.EndTable();
+            }
         }
 
         if (!string.IsNullOrEmpty(fish.Description))
@@ -351,6 +371,46 @@ public partial class MainWindow
             ImGui.TextWrapped(fish.Description);
             ImGui.PopStyleColor();
         }
+    }
+
+    // Bell: alert some real minutes before the window opens. Clock: copy the in-game /alarm macro.
+    private void DrawAlertButtons(FishInfo fish)
+    {
+        var lead = FishAlertService.LeadMinutes(fish.Id);
+        ImGui.SameLine();
+        if (lead != null)
+            ImGui.PushStyleColor(ImGuiCol.Text, Theme.Accent);
+        var bell = ImGuiComponents.IconButton($"bell{fish.Id}", lead != null ? FontAwesomeIcon.Bell : FontAwesomeIcon.BellSlash);
+        if (lead != null)
+            ImGui.PopStyleColor();
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(lead is { } m ? $"Notifying {m} min before it opens" : "Notify me");
+        if (bell)
+            ImGui.OpenPopup($"FishAlert{fish.Id}");
+        if (ImGui.BeginPopup($"FishAlert{fish.Id}"))
+        {
+            ImGui.TextUnformatted("Notify me before the window opens");
+            foreach (var minutes in FishAlertService.Presets)
+                if (ImGui.Selectable($"{minutes} min before", lead == minutes))
+                    FishAlertService.Set(fish.Id, minutes);
+            if (lead != null && ImGui.Selectable("Turn off"))
+                FishAlertService.Set(fish.Id, null);
+            ImGui.Separator();
+            if (ImGui.SmallButton("Test"))
+                fishAlerts.Test(fish);
+            ImGui.TextDisabled("Chat message with a map link, a sound and a toast.");
+            ImGui.EndPopup();
+        }
+
+        ImGui.SameLine();
+        var macro = $"/alarm \"{(fish.Name.Length > 20 ? fish.Name[..20] : fish.Name)}\" et rp {Eorzea.FormatHour(fish.Conditions.StartHour ?? 0).Replace(":", "")} 1";
+        if (ImGuiComponents.IconButton($"alarm{fish.Id}", FontAwesomeIcon.Clock))
+        {
+            ImGui.SetClipboardText(macro);
+            Plugin.ChatGui.Print($"[Eorzean Ledger] Copied {macro}");
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip($"Copy the in-game alarm macro:\n{macro}");
     }
 
     private List<FishWindow>? CachedWindows(FishInfo fish, long now)
@@ -433,7 +493,10 @@ public partial class MainWindow
         if (fishing.Fish.TryGetValue(id, out var fish))
             SelectFish(fish, flag: true);
         else
+        {
+            selectedFish = shownFish;
             selectedBait = id;
+        }
     }
 
     private IEnumerable<(string, string)> FishFacts(FishInfo fish)
@@ -461,10 +524,14 @@ public partial class MainWindow
 
     private void DrawBaitDetail(FishingBaitInfo bait, long now)
     {
-        if (selectedFish is { } back && fishing.Fish.TryGetValue(back, out var backFish) && ImGui.SmallButton($"< Back to {backFish.Name}"))
+        if (selectedFish is { } back && fishing.Fish.TryGetValue(back, out var backFish))
         {
-            selectedBait = null;
-            return;
+            if (ImGuiComponents.IconButtonWithText(FontAwesomeIcon.ArrowLeft, $"Back to {backFish.Name}"))
+            {
+                selectedBait = null;
+                return;
+            }
+            ImGui.Spacing();
         }
         DrawIcon(bait.Icon, 48);
         ImGui.SameLine();
