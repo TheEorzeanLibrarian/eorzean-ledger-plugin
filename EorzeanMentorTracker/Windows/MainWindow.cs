@@ -8,6 +8,7 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
+using Dalamud.Interface.Utility;
 using Dalamud.Utility;
 using EorzeanMentorTracker.Services;
 
@@ -15,8 +16,8 @@ namespace EorzeanMentorTracker.Windows;
 
 public partial class MainWindow : Window, IDisposable
 {
-    private static readonly Vector4 Warning = new(0.9f, 0.7f, 0.2f, 1f);
-    private static readonly Vector4 Collected = new(0.45f, 0.85f, 0.45f, 1f);
+    private static readonly Vector4 Warning = Theme.InkRed;
+    private static readonly Vector4 Collected = Theme.InkGreen;
 
     private readonly Plugin plugin;
     private readonly DutyTrackingService dutyTrackingService;
@@ -62,6 +63,16 @@ public partial class MainWindow : Window, IDisposable
 
     public void Dispose() { }
 
+    private IDisposable? themeScope;
+
+    public override void PreDraw() => themeScope = Plugin.Theme.Push();
+
+    public override void PostDraw()
+    {
+        themeScope?.Dispose();
+        themeScope = null;
+    }
+
     public override void OnOpen()
     {
         if (string.IsNullOrEmpty(Plugin.Configuration.PluginToken))
@@ -76,43 +87,84 @@ public partial class MainWindow : Window, IDisposable
         _ = websiteSettings.LoadAsync();
     }
 
+    private static readonly string[] Sections = ["General", "Mentor", "Mounts", "Achievements", "Scenario", "Fishing"];
+    private string section = "General";
+
     public override void Draw()
     {
-        var linked = Plugin.Configuration.LinkedCharacterName;
-        ImGui.TextUnformatted(string.IsNullOrEmpty(linked)
-            ? "Not connected to Eorzean Ledger yet."
-            : $"Linked character: {linked}");
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Settings"))
-            plugin.ToggleConfigUi();
+        DrawHeader();
+        if (requestedTab != null)
+        {
+            section = requestedTab;
+            requestedTab = null;
+        }
 
-        if (!ImGui.BeginTabBar("EorzeanLedgerMainTabs"))
-            return;
-        DrawTab("General", DrawGeneralTab);
-        DrawTab("Mentor", DrawMentorTab);
-        DrawTab("Mounts", DrawMountsTab);
-        DrawTab("Achievements", DrawAchievementsTab);
-        DrawTab("Scenario", DrawMsqTab);
-        DrawTab("Fishing", DrawFishingTab);
-        requestedTab = null;
-        ImGui.EndTabBar();
+        var scale = ImGuiHelpers.GlobalScale;
+        if (ImGui.BeginChild("Nav", new Vector2(150 * scale, 0)))
+            foreach (var name in Sections)
+                DrawNavItem(name);
+        ImGui.EndChild();
+        ImGui.SameLine();
+        if (ImGui.BeginChild("Section", Vector2.Zero))
+        {
+            using (Plugin.Theme.Heading.Push())
+                ImGui.TextColored(Theme.Leather, section);
+            switch (section)
+            {
+                case "General": DrawGeneralTab(); break;
+                case "Mentor": DrawMentorTab(); break;
+                case "Mounts": DrawMountsTab(); break;
+                case "Achievements": DrawAchievementsTab(); break;
+                case "Scenario": DrawMsqTab(); break;
+                case "Fishing": DrawFishingTab(); break;
+            }
+        }
+        ImGui.EndChild();
     }
 
-    /// <summary>Opens the window on the named tab (one of the tab labels).</summary>
+    private void DrawHeader()
+    {
+        using (Plugin.Theme.Title.Push())
+            ImGui.TextColored(Theme.Leather, "Eorzean Ledger");
+        var linked = Plugin.Configuration.LinkedCharacterName;
+        var who = string.IsNullOrEmpty(linked) ? "Not connected yet" : linked;
+        var settingsWidth = ImGui.CalcTextSize("Settings").X + ImGui.GetStyle().FramePadding.X * 2;
+        ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - ImGui.CalcTextSize(who).X - settingsWidth - ImGui.GetStyle().ItemSpacing.X);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextDisabled(who);
+        ImGui.SameLine();
+        if (ImGui.Button("Settings"))
+            plugin.ToggleConfigUi();
+
+        var start = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        ImGui.GetWindowDrawList().AddLine(start, start + new Vector2(width, 0), ImGui.GetColorU32(Theme.Gilt), 1.5f);
+        ImGui.Dummy(new Vector2(0, 4));
+    }
+
+    // Book-style navigation: the active section gets a gilt bar and a tinted row.
+    private void DrawNavItem(string name)
+    {
+        var active = section == name;
+        var height = ImGui.GetTextLineHeight() * 1.9f;
+        var pos = ImGui.GetCursorScreenPos();
+        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(0, 0.5f));
+        if (!active)
+            ImGui.PushStyleColor(ImGuiCol.Text, Theme.Sepia);
+        if (ImGui.Selectable($"   {name}##nav", active, ImGuiSelectableFlags.None, new Vector2(0, height)))
+            section = name;
+        if (!active)
+            ImGui.PopStyleColor();
+        ImGui.PopStyleVar();
+        if (active)
+            ImGui.GetWindowDrawList().AddRectFilled(pos, pos + new Vector2(3 * ImGuiHelpers.GlobalScale, height), ImGui.GetColorU32(Theme.Gilt));
+    }
+
+    /// <summary>Opens the window on the named section (one of the navigation labels).</summary>
     public void OpenTab(string tab)
     {
         requestedTab = tab;
         IsOpen = true;
-    }
-
-    private void DrawTab(string label, Action draw)
-    {
-        // SetSelected must only be sent for one frame, or the user can't switch tabs.
-        var flags = requestedTab == label ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-        if (!ImGui.BeginTabItem(label, flags))
-            return;
-        draw();
-        ImGui.EndTabItem();
     }
 
     private void LoadMentor()

@@ -26,6 +26,7 @@ public sealed class Plugin : IDalamudPlugin
     private const string CommandNameShort = "/el";
 
     public static Configuration Configuration { get; private set; } = null!;
+    public static Theme Theme { get; private set; } = null!;
 
     /// <summary>True only for a local "Dev Plugin Location" build; gates the Settings window's Dev tab.</summary>
     public static bool IsDevInstall => PluginInterface.IsDev;
@@ -56,6 +57,7 @@ public sealed class Plugin : IDalamudPlugin
             Configuration.Save();
         }
 
+        Theme = new Theme();
         apiClient = new ApiClient();
         commendationTracker = new CommendationTracker();
         dutyTrackingService = new DutyTrackingService(apiClient, commendationTracker);
@@ -110,6 +112,7 @@ public sealed class Plugin : IDalamudPlugin
         biteTimerService.Dispose();
         commendationTracker.Dispose();
         apiClient.Dispose();
+        Theme.Dispose();
 
         CommandManager.RemoveHandler(CommandName);
         CommandManager.RemoveHandler(CommandNameShort);

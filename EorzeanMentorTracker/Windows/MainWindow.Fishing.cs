@@ -12,8 +12,8 @@ namespace EorzeanMentorTracker.Windows;
 public partial class MainWindow
 {
     private const int FishPage = 100;
-    private static readonly Vector4 OpenColor = new(0.45f, 0.85f, 0.45f, 1f);
-    private static readonly Vector4 Muted = new(0.65f, 0.65f, 0.65f, 1f);
+    private static readonly Vector4 OpenColor = Theme.InkGreen;
+    private static readonly Vector4 Muted = Theme.SepiaFaint;
     private static readonly string[] FishKinds = ["All", "Fish", "Spearfishing", "Ocean fishing"];
     private static readonly string[] FishKindIds = ["", "fish", "spearfish", "ocean"];
     private static readonly Dictionary<string, string> Crafters = new()
@@ -56,12 +56,17 @@ public partial class MainWindow
         var shown = FilteredFish(now);
         DrawFishFilters(shown.Count);
 
-        var avail = ImGui.GetContentRegionAvail();
-        if (ImGui.BeginChild("FishList", new Vector2(avail.X * 0.48f, 0), true))
+        var height = ImGui.GetContentRegionAvail().Y;
+        if (!ImGui.BeginTable("FishPanes", 2, ImGuiTableFlags.Resizable | ImGuiTableFlags.BordersInnerV, new Vector2(0, height)))
+            return;
+        ImGui.TableSetupColumn("List", ImGuiTableColumnFlags.WidthStretch, 0.45f);
+        ImGui.TableSetupColumn("Detail", ImGuiTableColumnFlags.WidthStretch, 0.55f);
+        ImGui.TableNextColumn();
+        if (ImGui.BeginChild("FishList", new Vector2(0, height - ImGui.GetStyle().CellPadding.Y * 2)))
             DrawFishList(shown, now);
         ImGui.EndChild();
-        ImGui.SameLine();
-        if (ImGui.BeginChild("FishDetail", Vector2.Zero, true))
+        ImGui.TableNextColumn();
+        if (ImGui.BeginChild("FishDetail", new Vector2(0, height - ImGui.GetStyle().CellPadding.Y * 2)))
         {
             if (selectedBait is { } baitId && fishing.Baits.TryGetValue(baitId, out var bait))
                 DrawBaitDetail(bait, now);
@@ -71,6 +76,28 @@ public partial class MainWindow
                 ImGui.TextDisabled("Pick a fish to see how to catch it.");
         }
         ImGui.EndChild();
+        ImGui.EndTable();
+    }
+
+    // Keeps the next item on this line when it fits, otherwise starts a new line.
+    private static void Flow(bool first, float width)
+    {
+        if (first)
+            return;
+        ImGui.SameLine();
+        if (ImGui.GetContentRegionAvail().X < width)
+            ImGui.NewLine();
+    }
+
+    private static float CheckWidth(string label) => ImGui.GetFrameHeight() + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(label).X;
+
+    private static float ButtonWidth(string label) => ImGui.CalcTextSize(label).X + ImGui.GetStyle().FramePadding.X * 2;
+
+    private static void MutedWrapped(string text)
+    {
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Sepia);
+        ImGui.TextWrapped(text);
+        ImGui.PopStyleColor();
     }
 
     private void DrawFishingHeader(long now)
@@ -80,15 +107,16 @@ public partial class MainWindow
         if (ImGui.Button(busy ? "Syncing..." : "Sync now"))
             _ = SyncFishAsync();
         ImGui.EndDisabled();
-        ImGui.SameLine();
+        Flow(false, ButtonWidth("Fishing Log"));
         if (ImGui.Button("Fishing Log"))
             OpenGameFishingLog();
-        ImGui.SameLine();
+        Flow(false, ButtonWidth("Fishing Log (website)"));
         if (ImGui.Button("Fishing Log (website)"))
             Util.OpenLink($"{SiteBaseUrl()}/fishing");
-        ImGui.SameLine();
         var clock = $"Eorzea time {Eorzea.FormatTime(now)}";
+        Flow(false, ImGui.CalcTextSize(clock).X);
         ImGui.SetCursorPosX(Math.Max(ImGui.GetCursorPosX(), ImGui.GetWindowContentRegionMax().X - ImGui.CalcTextSize(clock).X));
+        ImGui.AlignTextToFramePadding();
         ImGui.TextUnformatted(clock);
 
         var caught = fishing.Reference?.Fish.Count(f => fishing.IsCaught(f.Id)) ?? 0;
@@ -127,18 +155,20 @@ public partial class MainWindow
         ImGui.SetNextItemWidth(ImGui.GetContentRegionAvail().X * 0.35f);
         if (ImGui.InputTextWithHint("##FishSearch", "Search fish, spot or bait", ref fishSearch, 100))
             fishShown = FishPage;
-        ImGui.SameLine();
-        ImGui.SetNextItemWidth(140);
+        Flow(false, 160);
+        ImGui.SetNextItemWidth(160);
         if (ImGui.Combo("##FishKind", ref fishKind, FishKinds, FishKinds.Length))
             fishShown = FishPage;
-        ImGui.SameLine();
+        Flow(false, CheckWidth("Not caught"));
         ImGui.Checkbox("Not caught", ref fishUncaught);
-        ImGui.SameLine();
+        Flow(false, CheckWidth("Open now"));
         ImGui.Checkbox("Open now", ref fishOpenNow);
-        ImGui.SameLine();
+        Flow(false, CheckWidth("Big fish"));
         ImGui.Checkbox("Big fish", ref fishBigOnly);
-        ImGui.SameLine();
-        ImGui.TextDisabled($"{count} fish");
+        var counted = $"{count} fish";
+        Flow(false, ImGui.CalcTextSize(counted).X);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextDisabled(counted);
     }
 
     private List<FishInfo> FilteredFish(long now)
@@ -183,7 +213,7 @@ public partial class MainWindow
                 SelectFish(fish, flag: true);
             if (caught)
                 ImGui.PopStyleColor();
-            ImGui.TextDisabled(fish.SpotIds.Length > 0 ? $"{fishing.SpotLabel(fish.SpotIds[0])} · {fish.Patch}" : fish.Patch);
+            MutedWrapped(fish.SpotIds.Length > 0 ? $"{fishing.SpotLabel(fish.SpotIds[0])} · {fish.Patch}" : fish.Patch);
             ImGui.TableNextColumn();
             DrawStatus(fishing.Statuses.GetValueOrDefault(fish.Id), now);
         }
@@ -227,8 +257,11 @@ public partial class MainWindow
         DrawIcon(fish.Icon, 48);
         ImGui.SameLine();
         ImGui.BeginGroup();
+        ImGui.PushTextWrapPos(0);
         ImGui.TextDisabled($"{KindLabel(fish.Kind)} · Patch {fish.Patch}{(fish.BigFish ? " · Big fish" : "")}");
-        ImGui.TextUnformatted(fish.Name);
+        using (Plugin.Theme.Heading.Push())
+            ImGui.TextWrapped(fish.Name);
+        ImGui.PopTextWrapPos();
         if (fishing.IsCaught(fish.Id))
             ImGui.TextColored(Collected, "Caught");
         else
@@ -296,10 +329,10 @@ public partial class MainWindow
             return;
         selectedSpot = Math.Clamp(selectedSpot, 0, spots.Count - 1);
         var spot = spots[selectedSpot];
-        ImGui.TextDisabled("Where");
+        ImGui.TextDisabled(spots.Count > 1 ? $"Where ({spots.Count} spots)" : "Where");
         if (spots.Count > 1)
         {
-            ImGui.SetNextItemWidth(-90);
+            ImGui.SetNextItemWidth(-1);
             var labels = spots.Select(s => fishing.SpotLabel(s.Id)).ToArray();
             if (ImGui.Combo("##FishSpot", ref selectedSpot, labels, labels.Length))
                 fishing.OpenSpotMap(spots[selectedSpot]);
@@ -310,50 +343,53 @@ public partial class MainWindow
         }
         if (!fishing.CanFlag(spot))
             return;
-        ImGui.SameLine();
         if (ImGui.SmallButton($"Map flag##spot{spot.Id}"))
             fishing.OpenSpotMap(spot);
+        ImGui.SameLine();
         ImGui.TextDisabled($"X {spot.MapX:0.0}, Y {spot.MapY:0.0}");
     }
 
     private void DrawBaitChain(FishInfo fish)
     {
-        var chain = fish.Conditions.BaitChain;
-        for (var i = 0; i < chain.Length; i++)
+        var c = fish.Conditions;
+        if (c.BaitChain.Length == 0)
+            return;
+        var first = true;
+        void Separator(string text)
+        {
+            Flow(first, ImGui.CalcTextSize(text).X);
+            ImGui.TextDisabled(text);
+        }
+        for (var i = 0; i < c.BaitChain.Length; i++)
         {
             if (i > 0)
-            {
-                ImGui.SameLine();
-                ImGui.TextDisabled("->");
-                ImGui.SameLine();
-            }
-            DrawItemLink(chain[i]);
+                Separator("->");
+            DrawItemLink(c.BaitChain[i], ref first);
             if (i > 0)
                 continue;
-            foreach (var alt in fish.Conditions.AltBaits ?? [])
+            foreach (var alt in c.AltBaits ?? [])
             {
-                ImGui.SameLine();
-                ImGui.TextDisabled("or");
-                ImGui.SameLine();
-                DrawItemLink(alt);
+                Separator("or");
+                DrawItemLink(alt, ref first);
             }
         }
-        if (chain.Length == 0)
-            return;
-        ImGui.SameLine();
-        ImGui.TextDisabled("->");
-        ImGui.SameLine();
+        Separator("->");
+        var target = $"{fish.Name} {FishingService.TugMarks.GetValueOrDefault(c.Tug ?? "", "")}";
+        Flow(first, 24 + ImGui.GetStyle().ItemSpacing.X + ImGui.CalcTextSize(target).X);
         DrawIcon(fish.Icon, 24);
         ImGui.SameLine();
-        ImGui.TextUnformatted($"{fish.Name} {FishingService.TugMarks.GetValueOrDefault(fish.Conditions.Tug ?? "", "")}");
+        ImGui.TextUnformatted(target);
     }
 
     // A bait opens its sources; a mooched fish opens that fish.
-    private void DrawItemLink(int id)
+    private void DrawItemLink(int id, ref bool first)
     {
+        var name = fishing.ItemName(id);
+        Flow(first, 24 + ImGui.GetStyle().ItemSpacing.X + ButtonWidth(name));
+        first = false;
         DrawIcon(fishing.ItemIcon(id), 24);
         ImGui.SameLine();
-        if (!ImGui.SmallButton($"{fishing.ItemName(id)}##item{id}"))
+        if (!ImGui.SmallButton($"{name}##item{id}"))
             return;
         if (fishing.Fish.TryGetValue(id, out var fish))
             SelectFish(fish, flag: true);
@@ -395,7 +431,8 @@ public partial class MainWindow
         ImGui.SameLine();
         ImGui.BeginGroup();
         ImGui.TextDisabled("Fishing bait");
-        ImGui.TextUnformatted(bait.Name);
+        using (Plugin.Theme.Heading.Push())
+            ImGui.TextUnformatted(bait.Name);
         if (ImGui.SmallButton("Website"))
             Util.OpenLink($"{SiteBaseUrl()}/fishing/bait/{Slugify(bait.Name)}-{bait.Id}");
         ImGui.EndGroup();

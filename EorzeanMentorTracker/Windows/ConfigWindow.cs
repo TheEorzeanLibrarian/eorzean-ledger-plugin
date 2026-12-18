@@ -38,6 +38,16 @@ public class ConfigWindow : Window, IDisposable
 
     public void Dispose() { }
 
+    private IDisposable? themeScope;
+
+    public override void PreDraw() => themeScope = Plugin.Theme.Push();
+
+    public override void PostDraw()
+    {
+        themeScope?.Dispose();
+        themeScope = null;
+    }
+
     public override void Draw()
     {
         if (!ImGui.BeginTabBar("EorzeanMentorTrackerConfigTabs"))
@@ -138,7 +148,7 @@ public class ConfigWindow : Window, IDisposable
 
         if (Plugin.Configuration.BaselineSet)
         {
-            ImGui.TextColored(new Vector4(0.4f, 0.9f, 0.4f, 1f), "Baseline already set for this character.");
+            ImGui.TextColored(Theme.InkGreen, "Baseline already set for this character.");
         }
         else
         {
@@ -168,7 +178,7 @@ public class ConfigWindow : Window, IDisposable
 
     private void DrawDevTab()
     {
-        ImGui.TextColored(new Vector4(0.95f, 0.25f, 0.25f, 1f),
+        ImGui.TextColored(Theme.InkRed,
             "NEVER USE THIS IF YOU ARE NOT A DEVELOPER OF THIS PLUGIN!");
         ImGui.TextWrapped("This tab only exists because Dalamud loaded this build from a Dev " +
                            "Plugin Location. It won't appear for anyone who installed the plugin " +
