@@ -49,6 +49,10 @@ public sealed record PluginMountsPushResponse(
 public sealed record PluginFishPayload(
     [property: JsonPropertyName("caught_ids")] uint[] CaughtIds);
 
+public sealed record PluginFishResponse(
+    [property: JsonPropertyName("caught_ids")] uint[] CaughtIds,
+    [property: JsonPropertyName("last_synced_at")] DateTimeOffset? LastSyncedAt);
+
 public sealed record PluginFishPushResponse(
     [property: JsonPropertyName("newly_caught_count")] int NewlyCaughtCount,
     [property: JsonPropertyName("unknown_ids")] uint[] UnknownIds);
@@ -245,6 +249,9 @@ public sealed class ApiClient : IDisposable
 
     public Task<ApiResult<PluginMountsPushResponse>> PushMountsAsync(uint[] collectedIds) =>
         SendAsync<PluginMountsPushResponse>(HttpMethod.Post, "plugin/mounts", new PluginMountsPayload(collectedIds));
+
+    public Task<ApiResult<PluginFishResponse>> GetFishProgressAsync() =>
+        SendAsync<PluginFishResponse>(HttpMethod.Get, "plugin/fish");
 
     public Task<ApiResult<PluginFishPushResponse>> PushFishAsync(uint[] caughtIds) =>
         SendAsync<PluginFishPushResponse>(HttpMethod.Post, "plugin/fish", new PluginFishPayload(caughtIds));

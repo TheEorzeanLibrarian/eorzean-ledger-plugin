@@ -32,8 +32,17 @@ public sealed class FishSyncService : IDisposable
         Plugin.ClientState.Login += OnAutoTrigger;
         Plugin.ClientState.TerritoryChanged += OnTerritoryChanged;
         Plugin.Framework.Update += OnUpdate;
+        if (!string.IsNullOrEmpty(Plugin.Configuration.PluginToken))
+            _ = LoadLastSyncedAsync();
         if (Plugin.ClientState.IsLoggedIn)
             OnAutoTrigger();
+    }
+
+    private async Task LoadLastSyncedAsync()
+    {
+        var progress = await apiClient.GetFishProgressAsync();
+        if (progress.Ok && progress.Value != null)
+            LastSyncedAt ??= progress.Value.LastSyncedAt;
     }
 
     public void Dispose()
