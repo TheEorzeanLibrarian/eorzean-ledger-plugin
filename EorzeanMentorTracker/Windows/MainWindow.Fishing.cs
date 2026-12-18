@@ -405,12 +405,23 @@ public partial class MainWindow
         ImGui.SameLine();
         var macro = $"/alarm \"{(fish.Name.Length > 20 ? fish.Name[..20] : fish.Name)}\" et rp {Eorzea.FormatHour(fish.Conditions.StartHour ?? 0).Replace(":", "")} 1";
         if (ImGuiComponents.IconButton($"alarm{fish.Id}", FontAwesomeIcon.Clock))
-        {
-            ImGui.SetClipboardText(macro);
-            Plugin.ChatGui.Print($"[Eorzean Ledger] Copied {macro}");
-        }
+            RunChatCommand(macro);
         if (ImGui.IsItemHovered())
-            ImGui.SetTooltip($"Copy the in-game alarm macro:\n{macro}");
+            ImGui.SetTooltip($"Set an in-game alarm:\n{macro}");
+    }
+
+    // Runs a command we built ourselves as if typed into the chat box.
+    private static unsafe void RunChatCommand(string command)
+    {
+        var text = FFXIVClientStructs.FFXIV.Client.System.String.Utf8String.FromString(command);
+        try
+        {
+            FFXIVClientStructs.FFXIV.Client.UI.Shell.RaptureShellModule.Instance()->ExecuteCommandInner(text, FFXIVClientStructs.FFXIV.Client.UI.UIModule.Instance());
+        }
+        finally
+        {
+            text->Dtor(true);
+        }
     }
 
     private List<FishWindow>? CachedWindows(FishInfo fish, long now)
