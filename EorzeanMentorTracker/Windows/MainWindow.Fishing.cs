@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Textures;
 using Dalamud.Utility;
 using EorzeanMentorTracker.Services;
@@ -203,23 +204,61 @@ public partial class MainWindow
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
+            var top = ImGui.GetCursorScreenPos().Y;
             DrawIcon(fish.Icon, size);
+            var bottom = ImGui.GetItemRectMax().Y;
+
             ImGui.TableNextColumn();
-            var caught = fishing.IsCaught(fish.Id);
-            if (caught)
-                ImGui.PushStyleColor(ImGuiCol.Text, Collected);
-            var label = fish.BigFish ? $"{fish.Name}  (big fish)" : fish.Name;
-            if (ImGui.Selectable($"{label}##fish{fish.Id}", selectedFish == fish.Id && selectedBait == null, ImGuiSelectableFlags.SpanAllColumns))
-                SelectFish(fish, flag: true);
-            if (caught)
-                ImGui.PopStyleColor();
-            MutedWrapped(fish.SpotIds.Length > 0 ? $"{fishing.SpotLabel(fish.SpotIds[0])} · {fish.Patch}" : fish.Patch);
+            ImGui.PushTextWrapPos(0);
+            if (fishing.IsCaught(fish.Id))
+                ImGui.TextColored(Collected, fish.Name);
+            else
+                ImGui.TextUnformatted(fish.Name);
+            ImGui.PopTextWrapPos();
+            if (fish.SpotIds.Length > 0)
+                MutedWrapped(fishing.SpotLabel(fish.SpotIds[0]));
+            bottom = Math.Max(bottom, ImGui.GetItemRectMax().Y);
+
             ImGui.TableNextColumn();
             DrawStatus(fishing.Statuses.GetValueOrDefault(fish.Id), now);
+            if (fish.BigFish)
+            {
+                DrawBigFishBadge();
+                ImGui.SameLine();
+            }
+            ImGui.TextDisabled($"Patch {fish.Patch}");
+            bottom = Math.Max(bottom, ImGui.GetItemRectMax().Y);
+
+            if (RowClicked(fish.Id, top, bottom))
+                SelectFish(fish, flag: true);
         }
         ImGui.EndTable();
         if (shown.Count > fishShown && ImGui.Button($"Show {Math.Min(FishPage, shown.Count - fishShown)} more", new Vector2(-1, 0)))
             fishShown += FishPage;
+    }
+
+    // The whole row is the click target: tint it on hover and when selected, open it on click.
+    private bool RowClicked(int fishId, float top, float bottom)
+    {
+        var x = ImGui.GetWindowPos().X;
+        var min = new Vector2(x, top - ImGui.GetStyle().CellPadding.Y);
+        var max = new Vector2(x + ImGui.GetWindowWidth(), bottom + ImGui.GetStyle().CellPadding.Y);
+        var hovered = ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(min, max, false);
+        var selected = selectedFish == fishId && selectedBait == null;
+        if (selected || hovered)
+            ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, ImGui.GetColorU32(selected ? ImGuiCol.HeaderActive : ImGuiCol.HeaderHovered));
+        if (!hovered)
+            return false;
+        ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        return ImGui.IsMouseClicked(ImGuiMouseButton.Left);
+    }
+
+    private static void DrawBigFishBadge()
+    {
+        using (Plugin.PluginInterface.UiBuilder.IconFontHandle.Push())
+            ImGui.TextColored(Theme.Rule, FontAwesomeIcon.Crown.ToIconString());
+        ImGui.SameLine(0, 4);
+        ImGui.TextColored(Theme.Rule, "Big fish");
     }
 
     private void SelectFish(FishInfo fish, bool flag)
