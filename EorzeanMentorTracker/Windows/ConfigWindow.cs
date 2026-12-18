@@ -88,6 +88,13 @@ public class ConfigWindow : Window, IDisposable
             Plugin.Configuration.Save();
         }
         ImGui.TextWrapped("Light and dark use the website's book style and fonts. Dalamud keeps the standard plugin look.");
+
+        var opacity = Plugin.Configuration.BackgroundOpacity * 100;
+        ImGui.SetNextItemWidth(260);
+        if (ImGui.SliderFloat("Background opacity", ref opacity, 20, 100, "%.0f%%"))
+            Plugin.Configuration.BackgroundOpacity = opacity / 100;
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            Plugin.Configuration.Save();
     }
 
     private void DrawGeneralTab()

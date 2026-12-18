@@ -27,6 +27,9 @@ public class Configuration : IPluginConfiguration
     /// <summary>Plugin look: the website's light or dark book style, or Dalamud's own.</summary>
     public Windows.UiTheme UiTheme { get; set; } = Windows.UiTheme.Light;
 
+    /// <summary>Window background opacity, 0.2 to 1.</summary>
+    public float BackgroundOpacity { get; set; } = 1f;
+
     public bool AutoSyncMounts { get; set; } = true;
 
     /// <summary>Ask the server for completed achievements on login (no window needed), then push them.</summary>

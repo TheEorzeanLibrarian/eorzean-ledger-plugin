@@ -111,6 +111,8 @@ public sealed class Theme : IDisposable
     /// <summary>Pushes the colours, spacing and body font for one window; dispose after the window ends.</summary>
     public IDisposable Push()
     {
+        // Only the window background fades; text and frames stay solid.
+        ImGui.SetNextWindowBgAlpha(Math.Clamp(Plugin.Configuration.BackgroundOpacity, 0.2f, 1f));
         if (Mode == UiTheme.Dalamud)
             return Empty;
         var colors = Colors(Current);
