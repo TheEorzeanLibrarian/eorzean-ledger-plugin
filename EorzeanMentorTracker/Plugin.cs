@@ -19,12 +19,15 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
     [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
     [PluginService] internal static IFramework Framework { get; private set; } = null!;
+    [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
+    [PluginService] internal static IToastGui ToastGui { get; private set; } = null!;
     [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
     private const string CommandName = "/eorzeanledger";
     private const string CommandNameShort = "/el";
 
     public static Configuration Configuration { get; private set; } = null!;
+    public static Theme Theme { get; private set; } = null!;
 
     /// <summary>True only for a local "Dev Plugin Location" build; gates the Settings window's Dev tab.</summary>
     public static bool IsDevInstall => PluginInterface.IsDev;
@@ -41,6 +44,10 @@ public sealed class Plugin : IDalamudPlugin
     private readonly AchievementSyncService achievementSyncService;
     private readonly MsqSyncService msqSyncService;
     private readonly WebsiteSettingsService websiteSettingsService;
+    private readonly FishSyncService fishSyncService;
+    private readonly BiteTimerService biteTimerService;
+    private readonly FishingService fishingService;
+    private readonly FishAlertService fishAlertService;
 
     public Plugin()
     {
@@ -52,6 +59,7 @@ public sealed class Plugin : IDalamudPlugin
             Configuration.Save();
         }
 
+        Theme = new Theme();
         apiClient = new ApiClient();
         commendationTracker = new CommendationTracker();
         dutyTrackingService = new DutyTrackingService(apiClient, commendationTracker);
@@ -60,9 +68,13 @@ public sealed class Plugin : IDalamudPlugin
         achievementSyncService = new AchievementSyncService(apiClient);
         msqSyncService = new MsqSyncService(apiClient);
         websiteSettingsService = new WebsiteSettingsService(apiClient, msqSyncService);
+        fishSyncService = new FishSyncService(apiClient);
+        biteTimerService = new BiteTimerService(apiClient);
+        fishingService = new FishingService(apiClient, fishSyncService);
+        fishAlertService = new FishAlertService(fishingService);
 
         configWindow = new ConfigWindow(this, apiClient, baselineImportService);
-        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService);
+        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService, fishSyncService, biteTimerService, fishingService, fishAlertService);
 
         WindowSystem.AddWindow(configWindow);
         WindowSystem.AddWindow(mainWindow);
@@ -74,7 +86,7 @@ public sealed class Plugin : IDalamudPlugin
         });
         CommandManager.AddHandler(CommandNameShort, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Opens the Eorzean Ledger window.\n• /el or /eorzeanledger\n• /el general, mentor, mounts, achievements, msq or settings",
+            HelpMessage = "Opens the Eorzean Ledger window.\n• /el or /eorzeanledger\n• /el general, mentor, mounts, achievements, msq, fishing or settings",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
@@ -99,14 +111,18 @@ public sealed class Plugin : IDalamudPlugin
         mountSyncService.Dispose();
         achievementSyncService.Dispose();
         msqSyncService.Dispose();
+        fishSyncService.Dispose();
+        biteTimerService.Dispose();
+        fishAlertService.Dispose();
         commendationTracker.Dispose();
         apiClient.Dispose();
+        Theme.Dispose();
 
         CommandManager.RemoveHandler(CommandName);
         CommandManager.RemoveHandler(CommandNameShort);
     }
 
-    private const string CommandUsage = "general | mentor | mounts | achievements (ach) | msq (scenario) | settings";
+    private const string CommandUsage = "general | mentor | mounts | achievements (ach) | msq (scenario) | fishing (fish) | settings";
 
     private void OnCommand(string command, string args)
     {
@@ -129,6 +145,9 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "msq" or "scenario":
                 mainWindow.OpenTab("Scenario");
+                break;
+            case "fishing" or "fish":
+                mainWindow.OpenTab("Fishing");
                 break;
             case "settings" or "config":
                 configWindow.IsOpen = true;

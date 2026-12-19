@@ -8,15 +8,16 @@ using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
+using Dalamud.Interface.Utility;
 using Dalamud.Utility;
 using EorzeanMentorTracker.Services;
 
 namespace EorzeanMentorTracker.Windows;
 
-public class MainWindow : Window, IDisposable
+public partial class MainWindow : Window, IDisposable
 {
-    private static readonly Vector4 Warning = new(0.9f, 0.7f, 0.2f, 1f);
-    private static readonly Vector4 Collected = new(0.45f, 0.85f, 0.45f, 1f);
+    private static Vector4 Warning => Theme.Bad;
+    private static Vector4 Collected => Theme.Good;
 
     private readonly Plugin plugin;
     private readonly DutyTrackingService dutyTrackingService;
@@ -25,6 +26,10 @@ public class MainWindow : Window, IDisposable
     private readonly AchievementSyncService achievementSync;
     private readonly MsqSyncService msqSync;
     private readonly WebsiteSettingsService websiteSettings;
+    private readonly FishSyncService fishSync;
+    private readonly BiteTimerService biteTimer;
+    private readonly FishingService fishing;
+    private readonly FishAlertService fishAlerts;
 
     private ApiResult<PluginMentorResponse>? mentor;
     private bool mentorLoading;
@@ -36,7 +41,7 @@ public class MainWindow : Window, IDisposable
     private int selectedCategory = -1;
     private string? requestedTab;
 
-    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync, WebsiteSettingsService websiteSettings)
+    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync, WebsiteSettingsService websiteSettings, FishSyncService fishSync, BiteTimerService biteTimer, FishingService fishing, FishAlertService fishAlerts)
         : base("Eorzean Ledger###EorzeanMentorTrackerMain")
     {
         this.plugin = plugin;
@@ -46,6 +51,10 @@ public class MainWindow : Window, IDisposable
         this.achievementSync = achievementSync;
         this.msqSync = msqSync;
         this.websiteSettings = websiteSettings;
+        this.fishSync = fishSync;
+        this.biteTimer = biteTimer;
+        this.fishing = fishing;
+        this.fishAlerts = fishAlerts;
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -55,6 +64,16 @@ public class MainWindow : Window, IDisposable
     }
 
     public void Dispose() { }
+
+    private IDisposable? themeScope;
+
+    public override void PreDraw() => themeScope = Plugin.Theme.Push();
+
+    public override void PostDraw()
+    {
+        themeScope?.Dispose();
+        themeScope = null;
+    }
 
     public override void OnOpen()
     {
@@ -70,42 +89,84 @@ public class MainWindow : Window, IDisposable
         _ = websiteSettings.LoadAsync();
     }
 
+    private static readonly string[] Sections = ["General", "Mentor", "Mounts", "Achievements", "Scenario", "Fishing"];
+    private string section = "General";
+
     public override void Draw()
     {
-        var linked = Plugin.Configuration.LinkedCharacterName;
-        ImGui.TextUnformatted(string.IsNullOrEmpty(linked)
-            ? "Not connected to Eorzean Ledger yet."
-            : $"Linked character: {linked}");
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Settings"))
-            plugin.ToggleConfigUi();
+        DrawHeader();
+        if (requestedTab != null)
+        {
+            section = requestedTab;
+            requestedTab = null;
+        }
 
-        if (!ImGui.BeginTabBar("EorzeanLedgerMainTabs"))
-            return;
-        DrawTab("General", DrawGeneralTab);
-        DrawTab("Mentor", DrawMentorTab);
-        DrawTab("Mounts", DrawMountsTab);
-        DrawTab("Achievements", DrawAchievementsTab);
-        DrawTab("Scenario", DrawMsqTab);
-        requestedTab = null;
-        ImGui.EndTabBar();
+        var scale = ImGuiHelpers.GlobalScale;
+        if (ImGui.BeginChild("Nav", new Vector2(150 * scale, 0)))
+            foreach (var name in Sections)
+                DrawNavItem(name);
+        ImGui.EndChild();
+        ImGui.SameLine();
+        if (ImGui.BeginChild("Section", Vector2.Zero))
+        {
+            using (Plugin.Theme.PushHeading())
+                ImGui.TextColored(Theme.Accent, section);
+            switch (section)
+            {
+                case "General": DrawGeneralTab(); break;
+                case "Mentor": DrawMentorTab(); break;
+                case "Mounts": DrawMountsTab(); break;
+                case "Achievements": DrawAchievementsTab(); break;
+                case "Scenario": DrawMsqTab(); break;
+                case "Fishing": DrawFishingTab(); break;
+            }
+        }
+        ImGui.EndChild();
     }
 
-    /// <summary>Opens the window on the named tab (one of the tab labels).</summary>
+    private void DrawHeader()
+    {
+        using (Plugin.Theme.PushTitle())
+            ImGui.TextColored(Theme.Accent, "Eorzean Ledger");
+        var linked = Plugin.Configuration.LinkedCharacterName;
+        var who = string.IsNullOrEmpty(linked) ? "Not connected yet" : linked;
+        var settingsWidth = ImGui.CalcTextSize("Settings").X + ImGui.GetStyle().FramePadding.X * 2;
+        ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - ImGui.CalcTextSize(who).X - settingsWidth - ImGui.GetStyle().ItemSpacing.X);
+        ImGui.AlignTextToFramePadding();
+        ImGui.TextDisabled(who);
+        ImGui.SameLine();
+        if (ImGui.Button("Settings"))
+            plugin.ToggleConfigUi();
+
+        var start = ImGui.GetCursorScreenPos();
+        var width = ImGui.GetContentRegionAvail().X;
+        ImGui.GetWindowDrawList().AddLine(start, start + new Vector2(width, 0), ImGui.GetColorU32(Theme.Rule), 1.5f);
+        ImGui.Dummy(new Vector2(0, 4));
+    }
+
+    // Book-style navigation: the active section gets a gilt bar and a tinted row.
+    private void DrawNavItem(string name)
+    {
+        var active = section == name;
+        var height = ImGui.GetTextLineHeight() * 1.9f;
+        var pos = ImGui.GetCursorScreenPos();
+        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(0, 0.5f));
+        if (!active)
+            ImGui.PushStyleColor(ImGuiCol.Text, Theme.Muted);
+        if (ImGui.Selectable($"   {name}##nav", active, ImGuiSelectableFlags.None, new Vector2(0, height)))
+            section = name;
+        if (!active)
+            ImGui.PopStyleColor();
+        ImGui.PopStyleVar();
+        if (active)
+            ImGui.GetWindowDrawList().AddRectFilled(pos, pos + new Vector2(3 * ImGuiHelpers.GlobalScale, height), ImGui.GetColorU32(Theme.Rule));
+    }
+
+    /// <summary>Opens the window on the named section (one of the navigation labels).</summary>
     public void OpenTab(string tab)
     {
         requestedTab = tab;
         IsOpen = true;
-    }
-
-    private void DrawTab(string label, Action draw)
-    {
-        // SetSelected must only be sent for one frame, or the user can't switch tabs.
-        var flags = requestedTab == label ? ImGuiTabItemFlags.SetSelected : ImGuiTabItemFlags.None;
-        if (!ImGui.BeginTabItem(label, flags))
-            return;
-        draw();
-        ImGui.EndTabItem();
     }
 
     private void LoadMentor()
@@ -253,36 +314,41 @@ public class MainWindow : Window, IDisposable
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
+            var top = ImGui.GetCursorScreenPos().Y;
             var icon = MountIcon(mount.Id);
             if (icon != null)
                 ImGui.Image(icon.Handle, new Vector2(rowHeight));
+            else
+                ImGui.Dummy(new Vector2(rowHeight));
+            var bottom = ImGui.GetItemRectMax().Y;
             ImGui.TableNextColumn();
             var isOwned = collected.Contains(mount.Id);
             if (isOwned)
-                ImGui.PushStyleColor(ImGuiCol.Text, Collected);
-            if (ImGui.Selectable($"{mount.Name}##mount{mount.Id}"))
-                Util.OpenLink(MountPageUrl(mount));
-            if (isOwned && ImGui.IsItemClicked(ImGuiMouseButton.Right))
-                SummonMount(mount.Id);
-            if (isOwned)
-                ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered())
-            {
-                ImGui.BeginTooltip();
-                if (icon != null)
-                    ImGui.Image(icon.Handle, new Vector2(80));
-                ImGui.PushTextWrapPos(ImGui.GetFontSize() * 25);
-                ImGui.TextUnformatted(mount.AcquisitionMethod);
-                ImGui.TextDisabled(isOwned
-                    ? "Left-click: open on Eorzean Ledger. Right-click: mount up."
-                    : "Click to open this mount on Eorzean Ledger.");
-                ImGui.PopTextWrapPos();
-                ImGui.EndTooltip();
-            }
+                ImGui.TextColored(Collected, mount.Name);
+            else
+                ImGui.TextUnformatted(mount.Name);
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(mount.Patch);
             ImGui.TableNextColumn();
-            ImGui.TextUnformatted(string.Join(", ", mount.SourceCategories));
+            ImGui.TextWrapped(string.Join(", ", mount.SourceCategories));
+            bottom = Math.Max(bottom, ImGui.GetItemRectMax().Y);
+
+            if (!RowHover(top, bottom, false))
+                continue;
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+                Util.OpenLink(MountPageUrl(mount));
+            if (isOwned && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+                SummonMount(mount.Id);
+            ImGui.BeginTooltip();
+            if (icon != null)
+                ImGui.Image(icon.Handle, new Vector2(80));
+            ImGui.PushTextWrapPos(ImGui.GetFontSize() * 25);
+            ImGui.TextUnformatted(mount.AcquisitionMethod);
+            ImGui.TextDisabled(isOwned
+                ? "Left-click: open on Eorzean Ledger. Right-click: mount up."
+                : "Click to open this mount on Eorzean Ledger.");
+            ImGui.PopTextWrapPos();
+            ImGui.EndTooltip();
         }
         ImGui.EndTable();
     }
@@ -468,6 +534,7 @@ public class MainWindow : Window, IDisposable
             _ = mountSync.SyncAsync(force: true);
             _ = achievementSync.SyncAsync(force: true);
             _ = msqSync.SyncAsync(force: true);
+            _ = fishSync.SyncAsync(force: true);
             LoadMentor();
         }
         ImGui.SameLine();
@@ -495,6 +562,8 @@ public class MainWindow : Window, IDisposable
                 : quests.FirstOrDefault(q => q.Id == msqSync.CurrentQuestId);
             OverviewRow("Scenario", quests.Length > 0 ? $"{furthest?.SortOrder ?? 0} / {quests.Length}" + (furthest != null ? $", {furthest.Name}" : "") : null,
                 msqSync.LastSyncedAt, msqSync.Status);
+            OverviewRow("Fishing", fishSync.TotalFish > 0 ? $"{fishSync.CaughtFish} / {fishSync.TotalFish} fish, {fishSync.CaughtSpearfish} / {fishSync.TotalSpearfish} spearfish" : null,
+                fishSync.LastSyncedAt, fishSync.Status);
             ImGui.EndTable();
         }
 

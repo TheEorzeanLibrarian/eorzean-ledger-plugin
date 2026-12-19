@@ -38,6 +38,16 @@ public class ConfigWindow : Window, IDisposable
 
     public void Dispose() { }
 
+    private IDisposable? themeScope;
+
+    public override void PreDraw() => themeScope = Plugin.Theme.Push();
+
+    public override void PostDraw()
+    {
+        themeScope?.Dispose();
+        themeScope = null;
+    }
+
     public override void Draw()
     {
         if (!ImGui.BeginTabBar("EorzeanMentorTrackerConfigTabs"))
@@ -49,6 +59,12 @@ public class ConfigWindow : Window, IDisposable
             ImGui.EndTabItem();
         }
 
+        if (ImGui.BeginTabItem("Appearance"))
+        {
+            DrawAppearanceTab();
+            ImGui.EndTabItem();
+        }
+
         // Only Dev Plugin Location builds hit this; regular installs never see the tab.
         if (Plugin.IsDevInstall && ImGui.BeginTabItem("Dev"))
         {
@@ -57,6 +73,28 @@ public class ConfigWindow : Window, IDisposable
         }
 
         ImGui.EndTabBar();
+    }
+
+    private static readonly string[] ThemeNames = ["Dalamud (default)", "Eorzean Ledger, light", "Eorzean Ledger, dark"];
+    private static readonly UiTheme[] ThemeValues = [UiTheme.Dalamud, UiTheme.Light, UiTheme.Dark];
+
+    private static void DrawAppearanceTab()
+    {
+        var current = Array.IndexOf(ThemeValues, Plugin.Configuration.UiTheme);
+        ImGui.SetNextItemWidth(260);
+        if (ImGui.Combo("Theme", ref current, ThemeNames, ThemeNames.Length))
+        {
+            Plugin.Configuration.UiTheme = ThemeValues[current];
+            Plugin.Configuration.Save();
+        }
+        ImGui.TextWrapped("Light and dark use the website's book style and fonts. Dalamud keeps the standard plugin look.");
+
+        var opacity = Plugin.Configuration.BackgroundOpacity * 100;
+        ImGui.SetNextItemWidth(260);
+        if (ImGui.SliderFloat("Background opacity", ref opacity, 20, 100, "%.0f%%"))
+            Plugin.Configuration.BackgroundOpacity = opacity / 100;
+        if (ImGui.IsItemDeactivatedAfterEdit())
+            Plugin.Configuration.Save();
     }
 
     private void DrawGeneralTab()
@@ -116,13 +154,29 @@ public class ConfigWindow : Window, IDisposable
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("The game only loads achievement data when asked. This asks for it on login, like opening the Achievements window, without opening it.");
 
+        var autoSyncFish = Plugin.Configuration.AutoSyncFish;
+        if (ImGui.Checkbox("Sync the fish log automatically (on login, zone change and new catches)", ref autoSyncFish))
+        {
+            Plugin.Configuration.AutoSyncFish = autoSyncFish;
+            Plugin.Configuration.Save();
+        }
+
+        var shareBites = Plugin.Configuration.SharesBiteTimes();
+        if (ImGui.Checkbox("Share bite times with the Fishing Log", ref shareBites))
+        {
+            Plugin.Configuration.ShareBiteTimes = shareBites;
+            Plugin.Configuration.Save();
+        }
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Sends the fish, the bait and how long it took to bite for each fish you land. The website shows the combined times on every fish. Follows fish sync until you change it.");
+
         ImGui.Separator();
         ImGui.TextWrapped("One-time baseline: how many Mentor Roulette runs you'd already cleared " +
                            "before installing this plugin. This is only ever submitted once.");
 
         if (Plugin.Configuration.BaselineSet)
         {
-            ImGui.TextColored(new Vector4(0.4f, 0.9f, 0.4f, 1f), "Baseline already set for this character.");
+            ImGui.TextColored(Theme.Good, "Baseline already set for this character.");
         }
         else
         {
@@ -152,7 +206,7 @@ public class ConfigWindow : Window, IDisposable
 
     private void DrawDevTab()
     {
-        ImGui.TextColored(new Vector4(0.95f, 0.25f, 0.25f, 1f),
+        ImGui.TextColored(Theme.Bad,
             "NEVER USE THIS IF YOU ARE NOT A DEVELOPER OF THIS PLUGIN!");
         ImGui.TextWrapped("This tab only exists because Dalamud loaded this build from a Dev " +
                            "Plugin Location. It won't appear for anyone who installed the plugin " +
