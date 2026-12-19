@@ -314,36 +314,41 @@ public partial class MainWindow : Window, IDisposable
         {
             ImGui.TableNextRow();
             ImGui.TableNextColumn();
+            var top = ImGui.GetCursorScreenPos().Y;
             var icon = MountIcon(mount.Id);
             if (icon != null)
                 ImGui.Image(icon.Handle, new Vector2(rowHeight));
+            else
+                ImGui.Dummy(new Vector2(rowHeight));
+            var bottom = ImGui.GetItemRectMax().Y;
             ImGui.TableNextColumn();
             var isOwned = collected.Contains(mount.Id);
             if (isOwned)
-                ImGui.PushStyleColor(ImGuiCol.Text, Collected);
-            if (ImGui.Selectable($"{mount.Name}##mount{mount.Id}"))
-                Util.OpenLink(MountPageUrl(mount));
-            if (isOwned && ImGui.IsItemClicked(ImGuiMouseButton.Right))
-                SummonMount(mount.Id);
-            if (isOwned)
-                ImGui.PopStyleColor();
-            if (ImGui.IsItemHovered())
-            {
-                ImGui.BeginTooltip();
-                if (icon != null)
-                    ImGui.Image(icon.Handle, new Vector2(80));
-                ImGui.PushTextWrapPos(ImGui.GetFontSize() * 25);
-                ImGui.TextUnformatted(mount.AcquisitionMethod);
-                ImGui.TextDisabled(isOwned
-                    ? "Left-click: open on Eorzean Ledger. Right-click: mount up."
-                    : "Click to open this mount on Eorzean Ledger.");
-                ImGui.PopTextWrapPos();
-                ImGui.EndTooltip();
-            }
+                ImGui.TextColored(Collected, mount.Name);
+            else
+                ImGui.TextUnformatted(mount.Name);
             ImGui.TableNextColumn();
             ImGui.TextUnformatted(mount.Patch);
             ImGui.TableNextColumn();
-            ImGui.TextUnformatted(string.Join(", ", mount.SourceCategories));
+            ImGui.TextWrapped(string.Join(", ", mount.SourceCategories));
+            bottom = Math.Max(bottom, ImGui.GetItemRectMax().Y);
+
+            if (!RowHover(top, bottom, false))
+                continue;
+            if (ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+                Util.OpenLink(MountPageUrl(mount));
+            if (isOwned && ImGui.IsMouseClicked(ImGuiMouseButton.Right))
+                SummonMount(mount.Id);
+            ImGui.BeginTooltip();
+            if (icon != null)
+                ImGui.Image(icon.Handle, new Vector2(80));
+            ImGui.PushTextWrapPos(ImGui.GetFontSize() * 25);
+            ImGui.TextUnformatted(mount.AcquisitionMethod);
+            ImGui.TextDisabled(isOwned
+                ? "Left-click: open on Eorzean Ledger. Right-click: mount up."
+                : "Click to open this mount on Eorzean Ledger.");
+            ImGui.PopTextWrapPos();
+            ImGui.EndTooltip();
         }
         ImGui.EndTable();
     }

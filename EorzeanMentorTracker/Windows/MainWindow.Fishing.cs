@@ -231,7 +231,7 @@ public partial class MainWindow
             ImGui.TextDisabled($"Patch {fish.Patch}");
             bottom = Math.Max(bottom, ImGui.GetItemRectMax().Y);
 
-            if (RowClicked(fish.Id, top, bottom))
+            if (RowHover(top, bottom, selectedFish == fish.Id && selectedBait == null) && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
                 SelectFish(fish, flag: true);
         }
         ImGui.EndTable();
@@ -239,20 +239,18 @@ public partial class MainWindow
             fishShown += FishPage;
     }
 
-    // The whole row is the click target: tint it on hover and when selected, open it on click.
-    private bool RowClicked(int fishId, float top, float bottom)
+    // The whole row is the click target: tint it on hover and when selected, report hover for clicks.
+    private static bool RowHover(float top, float bottom, bool selected)
     {
         var x = ImGui.GetWindowPos().X;
         var min = new Vector2(x, top - ImGui.GetStyle().CellPadding.Y);
         var max = new Vector2(x + ImGui.GetWindowWidth(), bottom + ImGui.GetStyle().CellPadding.Y);
         var hovered = ImGui.IsWindowHovered() && ImGui.IsMouseHoveringRect(min, max, false);
-        var selected = selectedFish == fishId && selectedBait == null;
         if (selected || hovered)
             ImGui.TableSetBgColor(ImGuiTableBgTarget.RowBg1, ImGui.GetColorU32(selected ? ImGuiCol.HeaderActive : ImGuiCol.HeaderHovered));
-        if (!hovered)
-            return false;
-        ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
-        return ImGui.IsMouseClicked(ImGuiMouseButton.Left);
+        if (hovered)
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+        return hovered;
     }
 
     private static void DrawBigFishBadge()
