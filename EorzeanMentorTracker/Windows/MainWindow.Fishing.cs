@@ -310,12 +310,13 @@ public partial class MainWindow
 
         var windows = CachedWindows(fish, now);
         var status = FishingService.Status(fish, windows, now);
-        DrawStatus(status, now);
+        ImGui.AlignTextToFramePadding();
+        using (Plugin.Theme.PushHeading())
+            DrawStatus(status, now);
         if (status.State is FishState.Open or FishState.Upcoming)
             DrawAlertButtons(fish);
         ImGui.SameLine();
-        if (ImGui.SmallButton("Website"))
-            Util.OpenLink($"{SiteBaseUrl()}/fishing/{Slugify(fish.Name)}-{fish.Id}");
+        WebsiteButton($"fish{fish.Id}", $"{SiteBaseUrl()}/fishing/{Slugify(fish.Name)}-{fish.Id}");
 
         DrawFishSpots(fish);
 
@@ -369,6 +370,14 @@ public partial class MainWindow
             ImGui.TextWrapped(fish.Description);
             ImGui.PopStyleColor();
         }
+    }
+
+    private static void WebsiteButton(string id, string url)
+    {
+        if (ImGuiComponents.IconButton($"web{id}", FontAwesomeIcon.Globe))
+            Util.OpenLink(url);
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Open on Eorzean Ledger");
     }
 
     // Bell: alert some real minutes before the window opens. Clock: copy the in-game /alarm macro.
@@ -548,8 +557,7 @@ public partial class MainWindow
         ImGui.TextDisabled("Fishing bait");
         using (Plugin.Theme.PushHeading())
             ImGui.TextUnformatted(bait.Name);
-        if (ImGui.SmallButton("Website"))
-            Util.OpenLink($"{SiteBaseUrl()}/fishing/bait/{Slugify(bait.Name)}-{bait.Id}");
+        WebsiteButton($"bait{bait.Id}", $"{SiteBaseUrl()}/fishing/bait/{Slugify(bait.Name)}-{bait.Id}");
         ImGui.EndGroup();
         if (!string.IsNullOrEmpty(bait.Description))
             ImGui.TextWrapped(bait.Description);
