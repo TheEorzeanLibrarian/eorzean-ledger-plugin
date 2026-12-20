@@ -129,9 +129,12 @@ public partial class MainWindow
         foreach (var s in detail.Stages)
         {
             ImGui.TableNextColumn();
-            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + column);
-            ImGui.TextColored(Theme.Accent, s.Name);
-            ImGui.PopTextWrapPos();
+            var left = ImGui.GetCursorPosX();
+            foreach (var headerLine in WrapWords(s.Name, column))
+            {
+                ImGui.SetCursorPosX(left + (column - ImGui.CalcTextSize(headerLine).X) / 2);
+                ImGui.TextColored(Theme.Accent, headerLine);
+            }
         }
         foreach (var job in jobs)
         {
@@ -150,6 +153,7 @@ public partial class MainWindow
                     ? Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(iconId)).GetWrapOrEmpty()
                     : null;
                 var tint = done ? Vector4.One : new Vector4(1, 1, 1, 0.3f);
+                ImGui.SetCursorPosX(ImGui.GetCursorPosX() + (column - size) / 2);
                 if (icon != null)
                     ImGui.Image(icon.Handle, new Vector2(size), Vector2.Zero, Vector2.One, tint);
                 else
@@ -163,6 +167,28 @@ public partial class MainWindow
             }
         }
         ImGui.EndTable();
+    }
+
+    // Greedy word wrap, so each header line can be centered on its own.
+    private static List<string> WrapWords(string text, float width)
+    {
+        var lines = new List<string>();
+        var current = string.Empty;
+        foreach (var word in text.Split(' '))
+        {
+            var candidate = current.Length == 0 ? word : $"{current} {word}";
+            if (current.Length > 0 && ImGui.CalcTextSize(candidate).X > width)
+            {
+                lines.Add(current);
+                current = word;
+            }
+            else
+            {
+                current = candidate;
+            }
+        }
+        lines.Add(current);
+        return lines;
     }
 
     private void DrawRelicStage(RelicLine line, RelicStage stage)
