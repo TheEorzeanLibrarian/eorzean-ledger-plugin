@@ -25,7 +25,7 @@
     "DownloadLinkInstall": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.3.0.1/EorzeanLedger.zip",
     "DownloadLinkTesting": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.3.0.1/EorzeanLedger.zip",
     "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.3.0.1/EorzeanLedger.zip",
-    "DownloadCount": 11
+    "DownloadCount": 12
   },
   {
     "Author": "The Eorzean Librarian Team",
@@ -45,6 +45,6 @@
     "DownloadLinkInstall": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.2.0/EorzeanMentorTracker.zip",
     "DownloadLinkTesting": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.2.0/EorzeanMentorTracker.zip",
     "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.2.0/EorzeanMentorTracker.zip",
-    "DownloadCount": 11
+    "DownloadCount": 12
   }
 ]
