@@ -1,163 +1,60 @@
-using Dalamud.Game.Command;
+using System.Numerics;
+using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
-using Dalamud.Plugin.Services;
-using EorzeanMentorTracker.Services;
-using EorzeanMentorTracker.Windows;
 
 namespace EorzeanMentorTracker;
 
+/// <summary>Final release: the plugin continues as Eorzean Ledger (InternalName EorzeanLedger) in the same repository.</summary>
 public sealed class Plugin : IDalamudPlugin
 {
     [PluginService] internal static IDalamudPluginInterface PluginInterface { get; private set; } = null!;
-    [PluginService] internal static ICommandManager CommandManager { get; private set; } = null!;
-    [PluginService] internal static IClientState ClientState { get; private set; } = null!;
-    [PluginService] internal static IObjectTable ObjectTable { get; private set; } = null!;
-    [PluginService] internal static IDutyState DutyState { get; private set; } = null!;
-    [PluginService] internal static IChatGui ChatGui { get; private set; } = null!;
-    [PluginService] internal static IDataManager DataManager { get; private set; } = null!;
-    [PluginService] internal static ITextureProvider TextureProvider { get; private set; } = null!;
-    [PluginService] internal static IFramework Framework { get; private set; } = null!;
-    [PluginService] internal static IGameGui GameGui { get; private set; } = null!;
-    [PluginService] internal static IToastGui ToastGui { get; private set; } = null!;
-    [PluginService] internal static IPluginLog Log { get; private set; } = null!;
 
-    private const string CommandName = "/eorzeanledger";
-    private const string CommandNameShort = "/el";
-
-    public static Configuration Configuration { get; private set; } = null!;
-    public static Theme Theme { get; private set; } = null!;
-
-    /// <summary>True only for a local "Dev Plugin Location" build; gates the Settings window's Dev tab.</summary>
-    public static bool IsDevInstall => PluginInterface.IsDev;
-
-    public readonly WindowSystem WindowSystem = new("EorzeanMentorTracker");
-    private readonly ConfigWindow configWindow;
-    private readonly MainWindow mainWindow;
-
-    private readonly ApiClient apiClient;
-    private readonly CommendationTracker commendationTracker;
-    private readonly DutyTrackingService dutyTrackingService;
-    private readonly BaselineImportService baselineImportService;
-    private readonly MountSyncService mountSyncService;
-    private readonly AchievementSyncService achievementSyncService;
-    private readonly MsqSyncService msqSyncService;
-    private readonly WebsiteSettingsService websiteSettingsService;
-    private readonly FishSyncService fishSyncService;
-    private readonly BiteTimerService biteTimerService;
-    private readonly FishingService fishingService;
-    private readonly FishAlertService fishAlertService;
+    private readonly WindowSystem windowSystem = new("EorzeanMentorTracker");
+    private readonly MovedWindow window = new();
 
     public Plugin()
     {
-        Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
-
-        if (!IsDevInstall && Configuration.ApiBaseUrl != Configuration.ProductionApiBaseUrl)
-        {
-            Configuration.ApiBaseUrl = Configuration.ProductionApiBaseUrl;
-            Configuration.Save();
-        }
-
-        Theme = new Theme();
-        apiClient = new ApiClient();
-        commendationTracker = new CommendationTracker();
-        dutyTrackingService = new DutyTrackingService(apiClient, commendationTracker);
-        baselineImportService = new BaselineImportService();
-        mountSyncService = new MountSyncService(apiClient);
-        achievementSyncService = new AchievementSyncService(apiClient);
-        msqSyncService = new MsqSyncService(apiClient);
-        websiteSettingsService = new WebsiteSettingsService(apiClient, msqSyncService);
-        fishSyncService = new FishSyncService(apiClient);
-        biteTimerService = new BiteTimerService(apiClient);
-        fishingService = new FishingService(apiClient, fishSyncService);
-        fishAlertService = new FishAlertService(fishingService);
-
-        configWindow = new ConfigWindow(this, apiClient, baselineImportService);
-        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService, fishSyncService, biteTimerService, fishingService, fishAlertService);
-
-        WindowSystem.AddWindow(configWindow);
-        WindowSystem.AddWindow(mainWindow);
-
-        CommandManager.AddHandler(CommandName, new CommandInfo(OnCommand)
-        {
-            HelpMessage = "Same as /el.",
-            ShowInHelp = false,
-        });
-        CommandManager.AddHandler(CommandNameShort, new CommandInfo(OnCommand)
-        {
-            HelpMessage = "Opens the Eorzean Ledger window.\n• /el or /eorzeanledger\n• /el general, mentor, mounts, achievements, msq, fishing or settings",
-        });
-
-        PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
-        PluginInterface.UiBuilder.OpenConfigUi += ToggleConfigUi;
-        PluginInterface.UiBuilder.OpenMainUi += ToggleMainUi;
-
-        // Retry anything that failed to submit last session.
-        _ = apiClient.FlushQueueAsync();
+        windowSystem.AddWindow(window);
+        PluginInterface.UiBuilder.Draw += windowSystem.Draw;
+        PluginInterface.UiBuilder.OpenMainUi += Open;
+        PluginInterface.UiBuilder.OpenConfigUi += Open;
     }
+
+    private void Open() => window.IsOpen = true;
 
     public void Dispose()
     {
-        PluginInterface.UiBuilder.Draw -= WindowSystem.Draw;
-        PluginInterface.UiBuilder.OpenConfigUi -= ToggleConfigUi;
-        PluginInterface.UiBuilder.OpenMainUi -= ToggleMainUi;
-
-        WindowSystem.RemoveAllWindows();
-        configWindow.Dispose();
-        mainWindow.Dispose();
-
-        dutyTrackingService.Dispose();
-        mountSyncService.Dispose();
-        achievementSyncService.Dispose();
-        msqSyncService.Dispose();
-        fishSyncService.Dispose();
-        biteTimerService.Dispose();
-        fishAlertService.Dispose();
-        commendationTracker.Dispose();
-        apiClient.Dispose();
-        Theme.Dispose();
-
-        CommandManager.RemoveHandler(CommandName);
-        CommandManager.RemoveHandler(CommandNameShort);
+        PluginInterface.UiBuilder.Draw -= windowSystem.Draw;
+        PluginInterface.UiBuilder.OpenMainUi -= Open;
+        PluginInterface.UiBuilder.OpenConfigUi -= Open;
+        windowSystem.RemoveAllWindows();
     }
 
-    private const string CommandUsage = "general | mentor | mounts | achievements (ach) | msq (scenario) | fishing (fish) | settings";
-
-    private void OnCommand(string command, string args)
+    private sealed class MovedWindow : Window
     {
-        switch (args.Trim().ToLowerInvariant())
+        public MovedWindow() : base("Eorzean Mentor Tracker is now Eorzean Ledger###EorzeanMentorTrackerMoved")
         {
-            case "":
-                mainWindow.Toggle();
-                break;
-            case "general":
-                mainWindow.OpenTab("General");
-                break;
-            case "mentor":
-                mainWindow.OpenTab("Mentor");
-                break;
-            case "mounts" or "mount":
-                mainWindow.OpenTab("Mounts");
-                break;
-            case "achievements" or "achievement" or "ach":
-                mainWindow.OpenTab("Achievements");
-                break;
-            case "msq" or "scenario":
-                mainWindow.OpenTab("Scenario");
-                break;
-            case "fishing" or "fish":
-                mainWindow.OpenTab("Fishing");
-                break;
-            case "settings" or "config":
-                configWindow.IsOpen = true;
-                break;
-            default:
-                ChatGui.PrintError($"Unknown option \"{args.Trim()}\". Use {command} [{CommandUsage}].");
-                break;
+            IsOpen = true;
+            Size = new Vector2(460, 0);
+            SizeCondition = ImGuiCond.Appearing;
+            Flags = ImGuiWindowFlags.AlwaysAutoResize;
+        }
+
+        public override void Draw()
+        {
+            ImGui.PushTextWrapPos(ImGui.GetFontSize() * 28);
+            ImGui.TextUnformatted("This plugin has a new name: Eorzean Ledger. This version no longer syncs anything.");
+            ImGui.Spacing();
+            ImGui.TextUnformatted("1. Open the plugin installer and install \"Eorzean Ledger\". It comes from the same repository, so there is nothing to add.");
+            ImGui.TextUnformatted("2. Your settings, including your plugin token, carry over to it automatically.");
+            ImGui.TextUnformatted("3. Uninstall this plugin, \"Eorzean Mentor Tracker (retired)\".");
+            ImGui.PopTextWrapPos();
+            ImGui.Spacing();
+            if (ImGui.Button("Find Eorzean Ledger in the plugin installer"))
+                PluginInterface.OpenPluginInstallerTo(PluginInstallerOpenKind.AllPlugins, "Eorzean Ledger");
         }
     }
-
-    public void ToggleConfigUi() => configWindow.Toggle();
-    public void ToggleMainUi() => mainWindow.Toggle();
 }
