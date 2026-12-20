@@ -117,6 +117,20 @@ public sealed class RelicService(ApiClient apiClient)
         loadingDetails.Remove(lineId);
     }
 
+    /// <summary>Finished relic weapons (job reached the line's last non-optional stage) and all weapons, over lines loaded so far.</summary>
+    public (int Done, int Total) WeaponTotals()
+    {
+        var (done, total) = (0, 0);
+        foreach (var line in Lines.Where(l => l.HasData))
+        {
+            total += line.JobCount;
+            if (Detail(line.Id)?.Stages.LastOrDefault(s => !s.IsOptional) is not { } last)
+                continue;
+            done += Progress.JobProgress.GetValueOrDefault(line.Id)?.Values.Count(order => order >= last.StageOrder) ?? 0;
+        }
+        return (done, total);
+    }
+
     public int Count(int requirementId) => Progress.ItemProgress.GetValueOrDefault(requirementId);
 
     public static int Target(RelicRequirement r, int jobCount) => r.ScalesWithJobs ? r.PerRelicCount * jobCount : r.PerRelicCount;

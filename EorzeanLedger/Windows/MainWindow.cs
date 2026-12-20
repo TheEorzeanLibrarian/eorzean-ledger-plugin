@@ -526,6 +526,10 @@ public partial class MainWindow : Window, IDisposable
             var achievements = achievementSync.Achievements;
             OverviewRow("Achievements", achievements.Length > 0 ? $"{achievements.Count(a => achievementSync.CompletedIds.Contains(a.Id))} / {achievements.Length}" : null,
                 achievementSync.LastSyncedAt, achievementSync.Status);
+            _ = relics.LoadAsync();
+            var (relicsDone, relicsTotal) = relics.WeaponTotals();
+            OverviewRow("Relics", relicsTotal > 0 ? $"{relicsDone} / {relicsTotal} relic weapons" : null, achievementSync.LastSyncedAt,
+                relics.NotAvailable ? "Not supported by the website yet." : relics.Error);
             var mounts = mountSync.Mounts;
             OverviewRow("Mounts", mounts.Length > 0 ? $"{mounts.Count(x => mountSync.CollectedIds.Contains(x.Id))} / {mounts.Length}" : null,
                 mountSync.LastSyncedAt, mountSync.Status);
