@@ -4,6 +4,7 @@ using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Textures;
+using Dalamud.Interface.Utility;
 using Dalamud.Utility;
 using EorzeanLedger.Services;
 
@@ -111,13 +112,25 @@ public partial class MainWindow
         itemIcons ??= Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.Item>().Where(i => i.Icon != 0).ToDictionary(i => i.RowId, i => (uint)i.Icon);
         var size = ImGui.GetTextLineHeightWithSpacing() * 1.2f;
         var height = Math.Min(jobs.Length, 6) * (size + ImGui.GetStyle().CellPadding.Y * 2) + ImGui.GetTextLineHeightWithSpacing() * 1.5f;
-        if (!ImGui.BeginTable("RelicWeapons", detail.Stages.Length + 1, ImGuiTableFlags.ScrollY | ImGuiTableFlags.RowBg | ImGuiTableFlags.SizingFixedFit, new Vector2(0, height)))
+        // Equal stage columns; long stage names wrap onto two lines instead of widening their column.
+        var column = 96 * ImGuiHelpers.GlobalScale;
+        height += ImGui.GetTextLineHeightWithSpacing();
+        if (!ImGui.BeginTable("RelicWeapons", detail.Stages.Length + 1, ImGuiTableFlags.ScrollY | ImGuiTableFlags.ScrollX | ImGuiTableFlags.RowBg, new Vector2(0, height)))
             return;
         ImGui.TableSetupScrollFreeze(1, 1);
-        ImGui.TableSetupColumn("Job");
+        ImGui.TableSetupColumn("Job", ImGuiTableColumnFlags.WidthFixed, ImGui.CalcTextSize("WWW").X + ImGui.GetStyle().CellPadding.X * 2);
         foreach (var s in detail.Stages)
-            ImGui.TableSetupColumn(s.Name);
-        ImGui.TableHeadersRow();
+            ImGui.TableSetupColumn(s.Name, ImGuiTableColumnFlags.WidthFixed, column);
+        ImGui.TableNextRow(ImGuiTableRowFlags.Headers);
+        ImGui.TableNextColumn();
+        ImGui.TextDisabled("Job");
+        foreach (var s in detail.Stages)
+        {
+            ImGui.TableNextColumn();
+            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + column - ImGui.GetStyle().CellPadding.X);
+            ImGui.TextColored(Theme.Accent, s.Name);
+            ImGui.PopTextWrapPos();
+        }
         foreach (var job in jobs)
         {
             ImGui.TableNextRow();
@@ -221,7 +234,7 @@ public partial class MainWindow
         else
             ImGui.Dummy(new Vector2(size));
         ImGui.SameLine();
-        ImGui.SetNextItemWidth(90 * Dalamud.Interface.Utility.ImGuiHelpers.GlobalScale);
+        ImGui.SetNextItemWidth(90 * ImGuiHelpers.GlobalScale);
         var value = count;
         if (ImGui.InputInt($"##relicitem{r.Id}", ref value) && value != count)
             _ = relics.SetCountAsync(r.Id, Math.Clamp(value, 0, target));
