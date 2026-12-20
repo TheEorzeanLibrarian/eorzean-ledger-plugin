@@ -31,7 +31,7 @@
     "Author": "The Eorzean Librarian Team",
     "Name": "Eorzean Mentor Tracker (retired)",
     "InternalName": "EorzeanMentorTracker",
-    "AssemblyVersion": "0.1.1.0",
+    "AssemblyVersion": "0.1.2.0",
     "Description": "This plugin is now called Eorzean Ledger. Install \"Eorzean Ledger\" from the plugin installer (it comes from this same repository, nothing to add), then remove this one. Your settings, including your plugin token, carry over automatically.",
     "Punchline": "Retired: install Eorzean Ledger from this same repository instead.",
     "RepoUrl": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin",
@@ -42,9 +42,9 @@
     ],
     "DalamudApiLevel": 15,
     "IconUrl": "https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-ledger-plugin/main/Data/icon.png",
-    "DownloadLinkInstall": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.1.0/EorzeanMentorTracker.zip",
-    "DownloadLinkTesting": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.1.0/EorzeanMentorTracker.zip",
-    "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.1.0/EorzeanMentorTracker.zip",
+    "DownloadLinkInstall": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.2.0/EorzeanMentorTracker.zip",
+    "DownloadLinkTesting": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.2.0/EorzeanMentorTracker.zip",
+    "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.1.2.0/EorzeanMentorTracker.zip",
     "DownloadCount": 6
   }
 ]
