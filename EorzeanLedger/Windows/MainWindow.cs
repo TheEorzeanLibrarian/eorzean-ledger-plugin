@@ -91,12 +91,12 @@ public partial class MainWindow : Window, IDisposable
         _ = websiteSettings.LoadAsync();
     }
 
-    // General, then the website's volumes I to VII in their order.
-    private static readonly (string Name, FontAwesomeIcon Icon)[] Sections =
+    // General, then the website's volumes I to VII in their order. Icons are the game's main menu icons
+    // (MainCommand.Icon): Character, Duty Finder, Journal, Master's Bestiary, Achievements, Armoury Chest, Mount Guide, Fish Guide.
+    private static readonly (string Name, uint GameIcon)[] Sections =
     [
-        ("General", FontAwesomeIcon.Home), ("Mentor", FontAwesomeIcon.UserGraduate), ("Scenario", FontAwesomeIcon.BookOpen),
-        ("Beastmaster", FontAwesomeIcon.Paw), ("Achievements", FontAwesomeIcon.Trophy), ("Relics", FontAwesomeIcon.Gavel),
-        ("Mounts", FontAwesomeIcon.Horse), ("Fishing", FontAwesomeIcon.Fish),
+        ("General", 1), ("Mentor", 46), ("Scenario", 5), ("Beastmaster", 96),
+        ("Achievements", 6), ("Relics", 32), ("Mounts", 58), ("Fishing", 50),
     ];
 
     // Below this content width the navigation shrinks to icons on its own.
@@ -120,8 +120,8 @@ public partial class MainWindow : Window, IDisposable
         {
             if (!narrow)
                 DrawNavToggle(compact);
-            foreach (var (name, icon) in Sections)
-                DrawNavItem(name, icon, compact);
+            foreach (var (name, gameIcon) in Sections)
+                DrawNavItem(name, gameIcon, compact);
         }
         ImGui.EndChild();
         ImGui.SameLine();
@@ -188,7 +188,7 @@ public partial class MainWindow : Window, IDisposable
         Plugin.Configuration.Save();
     }
 
-    private void DrawNavItem(string name, FontAwesomeIcon icon, bool compact)
+    private void DrawNavItem(string name, uint gameIcon, bool compact)
     {
         var active = section == name;
         var height = ImGui.GetTextLineHeight() * 1.9f;
@@ -199,10 +199,15 @@ public partial class MainWindow : Window, IDisposable
         bool clicked;
         if (compact)
         {
-            using (Plugin.PluginInterface.UiBuilder.IconFontHandle.Push())
-                clicked = ImGui.Selectable($"{icon.ToIconString()}##nav{name}", active, ImGuiSelectableFlags.None, new Vector2(0, height));
-            if (ImGui.IsItemHovered())
+            clicked = ImGui.Selectable($"##nav{name}", active, ImGuiSelectableFlags.None, new Vector2(0, height));
+            var hovered = ImGui.IsItemHovered();
+            if (hovered)
                 ImGui.SetTooltip(name);
+            var size = height * 0.8f;
+            var min = ImGui.GetItemRectMin() + (ImGui.GetItemRectSize() - new Vector2(size)) / 2;
+            var icon = Plugin.TextureProvider.GetFromGameIcon(new GameIconLookup(gameIcon)).GetWrapOrEmpty();
+            var tint = active || hovered ? Vector4.One : new Vector4(1, 1, 1, 0.55f);
+            ImGui.GetWindowDrawList().AddImage(icon.Handle, min, min + new Vector2(size), Vector2.Zero, Vector2.One, ImGui.GetColorU32(tint));
         }
         else
         {
