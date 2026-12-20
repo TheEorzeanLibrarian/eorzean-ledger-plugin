@@ -113,7 +113,9 @@ public partial class MainWindow
         var size = ImGui.GetTextLineHeightWithSpacing() * 1.2f;
         var height = Math.Min(jobs.Length, 6) * (size + ImGui.GetStyle().CellPadding.Y * 2) + ImGui.GetTextLineHeightWithSpacing() * 1.5f;
         // Equal stage columns; long stage names wrap onto two lines instead of widening their column.
-        var column = 96 * ImGuiHelpers.GlobalScale;
+        // Wide enough for the longest single word, so ImGui never has to split a word.
+        var longestWord = detail.Stages.SelectMany(s => s.Name.Split(' ')).Max(w => ImGui.CalcTextSize(w).X);
+        var column = Math.Max(96 * ImGuiHelpers.GlobalScale, longestWord + ImGui.GetStyle().CellPadding.X * 2);
         height += ImGui.GetTextLineHeightWithSpacing();
         if (!ImGui.BeginTable("RelicWeapons", detail.Stages.Length + 1, ImGuiTableFlags.ScrollY | ImGuiTableFlags.ScrollX | ImGuiTableFlags.RowBg, new Vector2(0, height)))
             return;
@@ -127,7 +129,7 @@ public partial class MainWindow
         foreach (var s in detail.Stages)
         {
             ImGui.TableNextColumn();
-            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + column - ImGui.GetStyle().CellPadding.X);
+            ImGui.PushTextWrapPos(ImGui.GetCursorPosX() + column);
             ImGui.TextColored(Theme.Accent, s.Name);
             ImGui.PopTextWrapPos();
         }
