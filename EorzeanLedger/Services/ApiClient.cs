@@ -119,7 +119,15 @@ public sealed record AchievementInfo(
     [property: JsonPropertyName("description")] string Description,
     [property: JsonPropertyName("points")] int Points,
     [property: JsonPropertyName("patch")] string Patch,
-    [property: JsonPropertyName("category_id")] int CategoryId);
+    [property: JsonPropertyName("category_id")] int CategoryId,
+    [property: JsonPropertyName("tags")] string[]? Tags,
+    [property: JsonPropertyName("related_ids")] uint[]? RelatedIds,
+    [property: JsonPropertyName("guide_kind")] string? GuideKind,
+    [property: JsonPropertyName("guide_name")] string? GuideName,
+    [property: JsonPropertyName("guide_place")] string? GuidePlace,
+    [property: JsonPropertyName("territory_id")] uint? TerritoryId,
+    [property: JsonPropertyName("map_x")] float? MapX,
+    [property: JsonPropertyName("map_y")] float? MapY);
 
 public sealed record AchievementCategory(
     [property: JsonPropertyName("id")] int Id,
