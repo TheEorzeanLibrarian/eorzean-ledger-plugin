@@ -164,12 +164,15 @@ public partial class MainWindow : Window, IDisposable
     private static void DrawNavToggle(bool compact)
     {
         ImGui.PushStyleColor(ImGuiCol.Text, Theme.Muted);
+        // The icon font has no space glyph: align with the style, never pad the label.
+        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(compact ? 0.5f : 0.1f, 0.5f));
         using (Plugin.PluginInterface.UiBuilder.IconFontHandle.Push())
         {
             var icon = compact ? FontAwesomeIcon.AngleDoubleRight : FontAwesomeIcon.AngleDoubleLeft;
-            if (ImGui.Selectable($"  {icon.ToIconString()}##navtoggle", false, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetTextLineHeight() * 1.6f)))
+            if (ImGui.Selectable($"{icon.ToIconString()}##navtoggle", false, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetTextLineHeight() * 1.6f)))
                 ToggleCompactNav();
         }
+        ImGui.PopStyleVar();
         ImGui.PopStyleColor();
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip(compact ? "Show section names" : "Collapse to icons");
