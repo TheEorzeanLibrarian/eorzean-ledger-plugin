@@ -73,6 +73,8 @@ public sealed class RelicService(ApiClient apiClient)
     public RelicLine[] Lines { get; private set; } = [];
     public RelicProgress Progress { get; private set; } = new([], []);
     public string? Error { get; private set; }
+    /// <summary>The website predates the plugin relic API, so progress can't be read yet.</summary>
+    public bool NotAvailable { get; private set; }
 
     public RelicLineDetail? Detail(int lineId)
     {
@@ -91,10 +93,8 @@ public sealed class RelicService(ApiClient apiClient)
         var lines = await apiClient.GetRelicLinesAsync();
         Lines = lines.Value ?? [];
         Error = lines.Error;
-        var progress = await apiClient.GetRelicProgressAsync();
-        if (progress.Value is { } value)
-            Progress = value;
-        Error ??= progress.Error;
+        await ReloadProgressAsync();
+        Error ??= lines.Error;
         loading = false;
     }
 
@@ -103,6 +103,7 @@ public sealed class RelicService(ApiClient apiClient)
         var progress = await apiClient.GetRelicProgressAsync();
         if (progress.Value is { } value)
             Progress = value;
+        NotAvailable = progress.NotAvailable;
         Error = progress.Error;
     }
 

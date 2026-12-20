@@ -42,6 +42,8 @@ public partial class MainWindow
         if (ImGui.Button("Relic Ledger (website)"))
             Util.OpenLink($"{SiteBaseUrl()}/relics");
         ImGui.TextDisabled(achievementSync.Status);
+        if (relics.NotAvailable)
+            ImGui.TextColored(Warning, "The website doesn't share relic progress with the plugin yet. Your synced steps show here once it updates.");
         if (relics.Error is { } error)
         {
             ImGui.SameLine();
