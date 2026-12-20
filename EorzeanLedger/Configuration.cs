@@ -79,6 +79,9 @@ public class Configuration : IPluginConfiguration
 
     public bool HideCapturedBeasts { get; set; }
 
+    /// <summary>Beastmaster list grouped under region headers.</summary>
+    public bool GroupBeastsByRegion { get; set; }
+
     /// <summary>Main window navigation shows icons only.</summary>
     public bool CompactNav { get; set; }
 
