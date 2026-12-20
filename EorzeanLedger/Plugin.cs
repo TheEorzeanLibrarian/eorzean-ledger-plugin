@@ -129,7 +129,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandNameShort);
     }
 
-    private const string CommandUsage = "general | mentor | mounts | achievements (ach) | msq (scenario) | fishing (fish) | beastmaster (bst) | settings";
+    private const string CommandUsage = "general | mentor | mounts | achievements (ach) | msq (scenario) | fishing (fish) | beastmaster (bst) | relics | settings";
 
     private void OnCommand(string command, string args)
     {
@@ -158,6 +158,9 @@ public sealed class Plugin : IDalamudPlugin
                 break;
             case "beastmaster" or "bst":
                 mainWindow.OpenTab("Beastmaster");
+                break;
+            case "relics" or "relic":
+                mainWindow.OpenTab("Relics");
                 break;
             case "settings" or "config":
                 configWindow.IsOpen = true;

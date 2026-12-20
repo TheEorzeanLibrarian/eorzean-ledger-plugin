@@ -32,6 +32,7 @@ public partial class MainWindow : Window, IDisposable
     private readonly BiteTimerService biteTimer;
     private readonly FishingService fishing;
     private readonly FishAlertService fishAlerts;
+    private readonly RelicService relics;
 
     private ApiResult<PluginMentorResponse>? mentor;
     private bool mentorLoading;
@@ -55,6 +56,7 @@ public partial class MainWindow : Window, IDisposable
         this.biteTimer = biteTimer;
         this.fishing = fishing;
         this.fishAlerts = fishAlerts;
+        relics = new RelicService(apiClient);
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -93,7 +95,7 @@ public partial class MainWindow : Window, IDisposable
     [
         ("General", FontAwesomeIcon.Home), ("Mentor", FontAwesomeIcon.UserGraduate), ("Mounts", FontAwesomeIcon.Horse),
         ("Achievements", FontAwesomeIcon.Trophy), ("Scenario", FontAwesomeIcon.BookOpen), ("Fishing", FontAwesomeIcon.Fish),
-        ("Beastmaster", FontAwesomeIcon.Paw),
+        ("Beastmaster", FontAwesomeIcon.Paw), ("Relics", FontAwesomeIcon.Gavel),
     ];
 
     // Below this content width the navigation shrinks to icons on its own.
@@ -135,6 +137,7 @@ public partial class MainWindow : Window, IDisposable
                 case "Scenario": DrawMsqTab(); break;
                 case "Fishing": DrawFishingTab(); break;
                 case "Beastmaster": DrawBeastmasterTab(); break;
+                case "Relics": DrawRelicsTab(); break;
             }
         }
         ImGui.EndChild();
@@ -271,6 +274,8 @@ public partial class MainWindow : Window, IDisposable
         if (m.ProfileUrl != null && ImGui.SmallButton("Open profile on Eorzean Ledger"))
             Dalamud.Utility.Util.OpenLink(m.ProfileUrl);
         ImGui.TextUnformatted($"Total clears: {m.TotalClears}");
+        if (m.Activity is { } activity)
+            DrawMentorActivity(activity);
         if (m.BaselineClears is { } baseline)
             ImGui.TextUnformatted($"  of which imported baseline: {baseline}");
         ImGui.TextUnformatted($"Commendations: {m.CommendationsTotal}");
