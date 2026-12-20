@@ -477,7 +477,7 @@ public partial class MainWindow : Window, IDisposable
         }
     }
 
-    private static readonly string[] SectionKeys = ["show_mentor", "show_msq", "show_mounts", "show_achievements", "show_relics", "show_beastmaster"];
+    private static readonly string[] SectionKeys = ["show_mentor", "show_msq", "show_mounts", "show_achievements", "show_relics", "show_beastmaster", "show_fishing"];
 
     private void DrawGeneralTab()
     {
