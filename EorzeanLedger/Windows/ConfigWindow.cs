@@ -225,6 +225,7 @@ public class ConfigWindow : Window, IDisposable
         {
             Plugin.Configuration.ApiBaseUrl = DevApiBaseUrl;
             Plugin.Configuration.Save();
+            tokenInput = Plugin.Configuration.PluginToken ?? string.Empty;
         }
         ImGui.SameLine();
         ImGui.TextUnformatted(DevApiBaseUrl);
@@ -236,6 +237,7 @@ public class ConfigWindow : Window, IDisposable
         {
             Plugin.Configuration.ApiBaseUrl = Configuration.ProductionApiBaseUrl;
             Plugin.Configuration.Save();
+            tokenInput = Plugin.Configuration.PluginToken ?? string.Empty;
         }
 
         ImGui.Separator();

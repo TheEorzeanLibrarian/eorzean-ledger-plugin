@@ -1,5 +1,7 @@
 using Dalamud.Configuration;
+using Newtonsoft.Json;
 using System;
+using System.Collections.Generic;
 
 namespace EorzeanLedger;
 
@@ -13,8 +15,36 @@ public class Configuration : IPluginConfiguration
 
     public string ApiBaseUrl { get; set; } = ProductionApiBaseUrl;
 
-    /// <summary>The plugin access token minted from the website's Settings page.</summary>
-    public string? PluginToken { get; set; }
+    /// <summary>Plugin tokens keyed by API base URL, so a dev build's local token never replaces the production one.</summary>
+    public Dictionary<string, string> PluginTokens { get; set; } = [];
+
+    [JsonProperty("PluginToken", NullValueHandling = NullValueHandling.Ignore)]
+    private string? legacyPluginToken;
+
+    /// <summary>The token for the current API base URL, minted from that website's Settings page.</summary>
+    [JsonIgnore]
+    public string? PluginToken
+    {
+        get => PluginTokens.GetValueOrDefault(ApiBaseUrl);
+        set
+        {
+            if (string.IsNullOrEmpty(value))
+                PluginTokens.Remove(ApiBaseUrl);
+            else
+                PluginTokens[ApiBaseUrl] = value;
+        }
+    }
+
+    /// <summary>Moves a pre-0.2.1 single token under the URL it was saved with. Returns true if anything changed.</summary>
+    public bool MigrateLegacyToken()
+    {
+        if (legacyPluginToken == null)
+            return false;
+        if (!string.IsNullOrEmpty(legacyPluginToken))
+            PluginTokens.TryAdd(ApiBaseUrl, legacyPluginToken);
+        legacyPluginToken = null;
+        return true;
+    }
 
     /// <summary>Display-only, filled in once the token is verified against the API.</summary>
     public string? LinkedCharacterName { get; set; }

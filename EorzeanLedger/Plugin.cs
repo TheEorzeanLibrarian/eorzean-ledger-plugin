@@ -55,11 +55,14 @@ public sealed class Plugin : IDalamudPlugin
         MigrateLegacyConfig();
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
+        var changed = Configuration.MigrateLegacyToken();
         if (!IsDevInstall && Configuration.ApiBaseUrl != Configuration.ProductionApiBaseUrl)
         {
             Configuration.ApiBaseUrl = Configuration.ProductionApiBaseUrl;
-            Configuration.Save();
+            changed = true;
         }
+        if (changed)
+            Configuration.Save();
 
         Theme = new Theme();
         apiClient = new ApiClient();
