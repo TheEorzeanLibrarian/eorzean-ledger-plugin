@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -32,6 +33,7 @@ public partial class MainWindow : Window, IDisposable
     private readonly BiteTimerService biteTimer;
     private readonly FishingService fishing;
     private readonly FishAlertService fishAlerts;
+    private readonly RelicService relics;
 
     private ApiResult<PluginMentorResponse>? mentor;
     private bool mentorLoading;
@@ -55,6 +57,7 @@ public partial class MainWindow : Window, IDisposable
         this.biteTimer = biteTimer;
         this.fishing = fishing;
         this.fishAlerts = fishAlerts;
+        relics = new RelicService(apiClient);
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -89,12 +92,13 @@ public partial class MainWindow : Window, IDisposable
         _ = websiteSettings.LoadAsync();
     }
 
-    private static readonly (string Name, FontAwesomeIcon Icon)[] Sections =
-    [
-        ("General", FontAwesomeIcon.Home), ("Mentor", FontAwesomeIcon.UserGraduate), ("Mounts", FontAwesomeIcon.Horse),
-        ("Achievements", FontAwesomeIcon.Trophy), ("Scenario", FontAwesomeIcon.BookOpen), ("Fishing", FontAwesomeIcon.Fish),
-        ("Beastmaster", FontAwesomeIcon.Paw),
-    ];
+    // General, then the website's volumes I to VII in their order. Icons/nav_*.png are the gold symbols cut from the game's
+    // main menu (Character, Master's Bestiary, Achievements, Mount Speed, Fish Guide), the Mentor crown, the main scenario
+    // emblem and the weapon category's crossed swords.
+    private static readonly string[] Sections = ["General", "Mentor", "Scenario", "Beastmaster", "Achievements", "Relics", "Mounts", "Fishing"];
+
+    private static string NavIconPath(string section) =>
+        Path.Combine(Plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "Icons", $"nav_{section.ToLowerInvariant()}.png");
 
     // Below this content width the navigation shrinks to icons on its own.
     private const float NarrowWidth = 640;
@@ -117,8 +121,8 @@ public partial class MainWindow : Window, IDisposable
         {
             if (!narrow)
                 DrawNavToggle(compact);
-            foreach (var (name, icon) in Sections)
-                DrawNavItem(name, icon, compact);
+            foreach (var name in Sections)
+                DrawNavItem(name, compact);
         }
         ImGui.EndChild();
         ImGui.SameLine();
@@ -135,6 +139,7 @@ public partial class MainWindow : Window, IDisposable
                 case "Scenario": DrawMsqTab(); break;
                 case "Fishing": DrawFishingTab(); break;
                 case "Beastmaster": DrawBeastmasterTab(); break;
+                case "Relics": DrawRelicsTab(); break;
             }
         }
         ImGui.EndChild();
@@ -184,7 +189,7 @@ public partial class MainWindow : Window, IDisposable
         Plugin.Configuration.Save();
     }
 
-    private void DrawNavItem(string name, FontAwesomeIcon icon, bool compact)
+    private void DrawNavItem(string name, bool compact)
     {
         var active = section == name;
         var height = ImGui.GetTextLineHeight() * 1.9f;
@@ -195,10 +200,15 @@ public partial class MainWindow : Window, IDisposable
         bool clicked;
         if (compact)
         {
-            using (Plugin.PluginInterface.UiBuilder.IconFontHandle.Push())
-                clicked = ImGui.Selectable($"{icon.ToIconString()}##nav{name}", active, ImGuiSelectableFlags.None, new Vector2(0, height));
-            if (ImGui.IsItemHovered())
+            clicked = ImGui.Selectable($"##nav{name}", active, ImGuiSelectableFlags.None, new Vector2(0, height));
+            var hovered = ImGui.IsItemHovered();
+            if (hovered)
                 ImGui.SetTooltip(name);
+            var size = height * 0.8f;
+            var min = ImGui.GetItemRectMin() + (ImGui.GetItemRectSize() - new Vector2(size)) / 2;
+            var icon = Plugin.TextureProvider.GetFromFile(NavIconPath(name)).GetWrapOrEmpty();
+            var tint = active || hovered ? Vector4.One : new Vector4(1, 1, 1, 0.55f);
+            ImGui.GetWindowDrawList().AddImage(icon.Handle, min, min + new Vector2(size), Vector2.Zero, Vector2.One, ImGui.GetColorU32(tint));
         }
         else
         {
@@ -271,6 +281,8 @@ public partial class MainWindow : Window, IDisposable
         if (m.ProfileUrl != null && ImGui.SmallButton("Open profile on Eorzean Ledger"))
             Dalamud.Utility.Util.OpenLink(m.ProfileUrl);
         ImGui.TextUnformatted($"Total clears: {m.TotalClears}");
+        if (m.Activity is { } activity)
+            DrawMentorActivity(activity);
         if (m.BaselineClears is { } baseline)
             ImGui.TextUnformatted($"  of which imported baseline: {baseline}");
         ImGui.TextUnformatted($"Commendations: {m.CommendationsTotal}");
@@ -477,18 +489,18 @@ public partial class MainWindow : Window, IDisposable
         }
     }
 
-    private static readonly string[] SectionKeys = ["show_mentor", "show_msq", "show_mounts", "show_achievements", "show_relics", "show_beastmaster"];
+    private static readonly string[] SectionKeys = ["show_mentor", "show_msq", "show_beastmaster", "show_achievements", "show_relics", "show_mounts", "show_fishing"];
 
     private void DrawGeneralTab()
     {
         if (ImGui.Button("Sync everything") && Plugin.ClientState.IsLoggedIn)
         {
-            _ = mountSync.SyncAsync(force: true);
-            _ = achievementSync.SyncAsync(force: true);
-            _ = msqSync.SyncAsync(force: true);
-            _ = fishSync.SyncAsync(force: true);
-            _ = beastmasterSync.SyncAsync(force: true);
             LoadMentor();
+            _ = msqSync.SyncAsync(force: true);
+            _ = beastmasterSync.SyncAsync(force: true);
+            _ = achievementSync.SyncAsync(force: true);
+            _ = mountSync.SyncAsync(force: true);
+            _ = fishSync.SyncAsync(force: true);
         }
         ImGui.SameLine();
         if (ImGui.Button("Open profile on Eorzean Ledger"))
@@ -503,22 +515,26 @@ public partial class MainWindow : Window, IDisposable
 
             OverviewRow("Mentor", mentor?.Value is { } m ? $"{m.TotalClears} clears, {m.CommendationsTotal} commendations" : null, null,
                 mentor?.NotAvailable == true ? "Not supported by the website yet." : mentor?.Error);
-            var mounts = mountSync.Mounts;
-            OverviewRow("Mounts", mounts.Length > 0 ? $"{mounts.Count(x => mountSync.CollectedIds.Contains(x.Id))} / {mounts.Length}" : null,
-                mountSync.LastSyncedAt, mountSync.Status);
-            var achievements = achievementSync.Achievements;
-            OverviewRow("Achievements", achievements.Length > 0 ? $"{achievements.Count(a => achievementSync.CompletedIds.Contains(a.Id))} / {achievements.Length}" : null,
-                achievementSync.LastSyncedAt, achievementSync.Status);
             var quests = msqSync.Quests;
             var furthest = msqSync.CompletedIds.Count > 0
                 ? quests.LastOrDefault(q => msqSync.CompletedIds.Contains(q.Id))
                 : quests.FirstOrDefault(q => q.Id == msqSync.CurrentQuestId);
             OverviewRow("Scenario", quests.Length > 0 ? $"{furthest?.SortOrder ?? 0} / {quests.Length}" + (furthest != null ? $", {furthest.Name}" : "") : null,
                 msqSync.LastSyncedAt, msqSync.Status);
-            OverviewRow("Fishing", fishSync.TotalFish > 0 ? $"{fishSync.CaughtFish} / {fishSync.TotalFish} fish, {fishSync.CaughtSpearfish} / {fishSync.TotalSpearfish} spearfish" : null,
-                fishSync.LastSyncedAt, fishSync.Status);
             OverviewRow("Beastmaster", $"{beastmasterSync.Beasts.Count(b => beastmasterSync.CapturedIds.Contains(b.Id))} / {beastmasterSync.Beasts.Length}",
                 beastmasterSync.LastSyncedAt, beastmasterSync.Status);
+            var achievements = achievementSync.Achievements;
+            OverviewRow("Achievements", achievements.Length > 0 ? $"{achievements.Count(a => achievementSync.CompletedIds.Contains(a.Id))} / {achievements.Length}" : null,
+                achievementSync.LastSyncedAt, achievementSync.Status);
+            _ = relics.LoadAsync();
+            var (relicsDone, relicsTotal) = relics.WeaponTotals();
+            OverviewRow("Relics", relicsTotal > 0 ? $"{relicsDone} / {relicsTotal} relic weapons" : null, achievementSync.LastSyncedAt,
+                relics.NotAvailable ? "Not supported by the website yet." : relics.Error);
+            var mounts = mountSync.Mounts;
+            OverviewRow("Mounts", mounts.Length > 0 ? $"{mounts.Count(x => mountSync.CollectedIds.Contains(x.Id))} / {mounts.Length}" : null,
+                mountSync.LastSyncedAt, mountSync.Status);
+            OverviewRow("Fishing", fishSync.TotalFish > 0 ? $"{fishSync.CaughtFish} / {fishSync.TotalFish} fish, {fishSync.CaughtSpearfish} / {fishSync.TotalSpearfish} spearfish" : null,
+                fishSync.LastSyncedAt, fishSync.Status);
             ImGui.EndTable();
         }
 

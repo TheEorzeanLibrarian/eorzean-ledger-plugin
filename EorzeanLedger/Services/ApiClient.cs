@@ -111,7 +111,17 @@ public sealed record PluginMentorResponse(
     [property: JsonPropertyName("baseline_clears")] int? BaselineClears,
     [property: JsonPropertyName("commendations_total")] int CommendationsTotal,
     [property: JsonPropertyName("clears_by_category")] Dictionary<string, int> ClearsByCategory,
-    [property: JsonPropertyName("recent_runs")] MentorRun[] RecentRuns);
+    [property: JsonPropertyName("recent_runs")] MentorRun[] RecentRuns,
+    [property: JsonPropertyName("activity")] MentorActivity? Activity);
+
+public sealed record MentorActivityDay(
+    [property: JsonPropertyName("date")] DateOnly Date,
+    [property: JsonPropertyName("runs")] int Runs);
+
+public sealed record MentorActivity(
+    [property: JsonPropertyName("days")] MentorActivityDay[] Days,
+    [property: JsonPropertyName("current_streak")] int CurrentStreak,
+    [property: JsonPropertyName("longest_streak")] int LongestStreak);
 
 public sealed record AchievementInfo(
     [property: JsonPropertyName("id")] uint Id,
@@ -318,6 +328,21 @@ public sealed class ApiClient : IDisposable
     public Task<ApiResult<PluginAchievementsPushResponse>> PushAchievementsAsync(uint[] completedIds) =>
         SendAsync<PluginAchievementsPushResponse>(HttpMethod.Post, "plugin/achievements", new PluginAchievementsPayload(completedIds));
 
+    public Task<ApiResult<RelicLine[]>> GetRelicLinesAsync() =>
+        GetCachedAsync<RelicLine[]>("relics/lines", "relic-lines.json");
+
+    public Task<ApiResult<RelicLineDetail>> GetRelicLineDetailAsync(int lineId) =>
+        GetCachedAsync<RelicLineDetail>($"relics/lines/{lineId}/detail", $"relic-line-{lineId}.json");
+
+    public Task<ApiResult<RelicProgress>> GetRelicProgressAsync() =>
+        SendAsync<RelicProgress>(HttpMethod.Get, "plugin/relics");
+
+    public Task<ApiResult<bool>> PutRelicItemAsync(int requirementId, int count) =>
+        SendCommandAsync(HttpMethod.Put, $"plugin/relics/item/{requirementId}", new RelicCountPayload(count));
+
+    public Task<ApiResult<bool>> PutRelicJobAsync(int lineId, string job, int stageOrder) =>
+        SendCommandAsync(HttpMethod.Put, $"plugin/relics/job/{lineId}/{job}", new RelicJobPayload(stageOrder));
+
     public Task<ApiResult<MsqQuest[]>> GetMsqQuestsAsync() => GetCachedAsync<MsqQuest[]>("msq/quests", "msq-quests.json");
 
     public Task<ApiResult<PluginMsqResponse>> GetMsqProgressAsync() =>
@@ -368,6 +393,24 @@ public sealed class ApiClient : IDisposable
         catch (Exception ex)
         {
             return new ApiResult<T>(default, ex.Message);
+        }
+    }
+
+    // For endpoints that answer with an empty body.
+    private async Task<ApiResult<bool>> SendCommandAsync(HttpMethod method, string relativePath, object body)
+    {
+        try
+        {
+            using var request = BuildRequest(method, relativePath);
+            request.Content = JsonContent.Create(body);
+            using var response = await http.SendAsync(request);
+            return response.IsSuccessStatusCode
+                ? new ApiResult<bool>(true, null)
+                : new ApiResult<bool>(false, $"{(int)response.StatusCode} {await response.Content.ReadAsStringAsync()}");
+        }
+        catch (Exception ex)
+        {
+            return new ApiResult<bool>(false, ex.Message);
         }
     }
 

@@ -1,6 +1,6 @@
 <Project Sdk="Dalamud.NET.Sdk/15.0.0">
   <PropertyGroup>
-    <Version>0.3.0.2</Version>
+    <Version>0.4.0.0</Version>
     <Description>In-game companion for Eorzean Ledger.</Description>
     <PackageProjectUrl>https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin</PackageProjectUrl>
     <PackageLicenseExpression>AGPL-3.0-or-later</PackageLicenseExpression>
@@ -15,6 +15,9 @@
       <Visible>false</Visible>
     </Content>
     <Content Include="Fonts\**">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+    <Content Include="Icons\**">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
   </ItemGroup>
