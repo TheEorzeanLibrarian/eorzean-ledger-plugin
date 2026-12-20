@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
@@ -9,6 +10,17 @@ namespace EorzeanLedger.Windows;
 public partial class MainWindow
 {
     private uint? selectedBeast;
+    private Dictionary<uint, string>? placeRegions;
+
+    // Region of a zone's PlaceName, e.g. Lower La Noscea -> La Noscea. Duties and unknown places fall under "Other".
+    private string BeastRegion(BeastInfo beast)
+    {
+        placeRegions ??= Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.TerritoryType>()
+            .Where(t => t.PlaceName.RowId != 0 && t.PlaceNameRegion.RowId != 0 && t.Map.RowId != 0)
+            .GroupBy(t => t.PlaceName.RowId)
+            .ToDictionary(g => g.Key, g => g.First().PlaceNameRegion.Value.Name.ExtractText());
+        return beast.PlaceId is { } place && placeRegions.TryGetValue(place, out var region) && region.Length > 0 ? region : "Other";
+    }
 
     private void DrawBeastmasterTab()
     {
@@ -33,6 +45,13 @@ public partial class MainWindow
         if (ImGui.Checkbox("Hide captured beasts", ref hideCaptured))
         {
             Plugin.Configuration.HideCapturedBeasts = hideCaptured;
+            Plugin.Configuration.Save();
+        }
+        ImGui.SameLine();
+        var byRegion = Plugin.Configuration.GroupBeastsByRegion;
+        if (ImGui.Checkbox("Group by region", ref byRegion))
+        {
+            Plugin.Configuration.GroupBeastsByRegion = byRegion;
             Plugin.Configuration.Save();
         }
         if (hideCaptured)
@@ -64,6 +83,28 @@ public partial class MainWindow
             return;
         ImGui.TableSetupColumn("##Icon", ImGuiTableColumnFlags.WidthFixed, size);
         ImGui.TableSetupColumn("Beast", ImGuiTableColumnFlags.WidthStretch);
+        if (!Plugin.Configuration.GroupBeastsByRegion)
+        {
+            DrawBeastRows(beasts, size);
+            ImGui.EndTable();
+            return;
+        }
+        // Regions in bestiary order of their first beast; zones grouped inside each region, "Other" last.
+        var groups = beasts.GroupBy(BeastRegion).OrderBy(g => g.Key == "Other").ThenBy(g => g.Min(b => b.Id));
+        foreach (var group in groups)
+        {
+            ImGui.TableNextRow();
+            ImGui.TableNextColumn();
+            ImGui.TableNextColumn();
+            var done = group.Count(b => beastmasterSync.CapturedIds.Contains(b.Id));
+            ImGui.TextColored(Theme.Accent, $"{group.Key} ({done}/{group.Count()})");
+            DrawBeastRows(group.OrderBy(b => b.Location).ThenBy(b => b.Id), size);
+        }
+        ImGui.EndTable();
+    }
+
+    private void DrawBeastRows(IEnumerable<BeastInfo> beasts, float size)
+    {
         foreach (var beast in beasts)
         {
             ImGui.TableNextRow();
@@ -77,10 +118,11 @@ public partial class MainWindow
                 ImGui.TextColored(Collected, label);
             else
                 ImGui.TextUnformatted(label);
-            if (RowHover(top, bottom, selectedBeast == beast.Id) && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
+            if (Plugin.Configuration.GroupBeastsByRegion && beast.Location is { } zone)
+                ImGui.TextDisabled(zone);
+            if (RowHover(top, Math.Max(bottom, ImGui.GetItemRectMax().Y), selectedBeast == beast.Id) && ImGui.IsMouseClicked(ImGuiMouseButton.Left))
                 selectedBeast = beast.Id;
         }
-        ImGui.EndTable();
     }
 
     private void DrawBeastDetail(BeastInfo beast)
