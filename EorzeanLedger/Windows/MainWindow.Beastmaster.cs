@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Utility;
 using EorzeanLedger.Services;
 
 namespace EorzeanLedger.Windows;
@@ -32,7 +33,14 @@ public partial class MainWindow
         ImGui.EndDisabled();
         if (ImGui.IsItemHovered())
             ImGui.SetTooltip("Opens the Master's Bestiary: the game only loads your captures once it has been opened.");
-        ImGui.SameLine();
+        Flow(false, ButtonWidth("Master's Bestiary"));
+        ImGui.BeginDisabled(!Plugin.ClientState.IsLoggedIn);
+        if (ImGui.Button("Master's Bestiary"))
+            beastmasterSync.OpenBestiary();
+        ImGui.EndDisabled();
+        Flow(false, ButtonWidth("Master's Bestiary (website)"));
+        if (ImGui.Button("Master's Bestiary (website)"))
+            Util.OpenLink($"{SiteBaseUrl()}/beastmaster");
         ImGui.TextUnformatted(beastmasterSync.Status);
         if (beastmasterSync.LastSyncedAt is { } synced)
             ImGui.TextDisabled($"Last synced to the website: {synced.LocalDateTime:g}");
