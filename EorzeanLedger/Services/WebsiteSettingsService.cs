@@ -1,7 +1,7 @@
 using System;
 using System.Threading.Tasks;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>The account's website settings (spoiler hiding, public profile visibility), readable and editable in game.</summary>
 public sealed class WebsiteSettingsService(ApiClient apiClient, MsqSyncService msqSync)

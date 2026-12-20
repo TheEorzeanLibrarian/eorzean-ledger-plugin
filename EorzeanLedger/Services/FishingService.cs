@@ -7,7 +7,7 @@ using System.Threading.Tasks;
 using Dalamud.Game.Text.SeStringHandling.Payloads;
 using Lumina.Excel.Sheets;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 public sealed record FishConditions
 {
@@ -241,7 +241,7 @@ public sealed class FishingService
     private readonly FishSyncService fishSync;
     private int loading;
     private string? loadedFrom;
-    private Dictionary<uint, uint>? placeTerritories;
+    private static Dictionary<uint, uint>? placeTerritories;
     private DateTime nextStatus;
     private int statusBusy;
 
@@ -487,16 +487,17 @@ public sealed class FishingService
             OpenMap(spot.TerritoryId!.Value, spot.MapX!.Value, spot.MapY!.Value);
     }
 
-    /// <summary>NPC positions carry a PlaceName; the first territory with that name and a map holds the flag.</summary>
-    public bool OpenNpcMap(FishingNpcInfo npc)
+    public bool OpenNpcMap(FishingNpcInfo npc) =>
+        npc.PlaceId is { } place && npc.MapX is { } x && npc.MapY is { } y && OpenPlaceMap((uint)place, x, y);
+
+    /// <summary>The first territory with that PlaceName and a map holds the flag.</summary>
+    public static bool OpenPlaceMap(uint placeId, float x, float y)
     {
-        if (npc.PlaceId is not { } place || npc.MapX is not { } x || npc.MapY is not { } y)
-            return false;
         placeTerritories ??= Plugin.DataManager.GetExcelSheet<TerritoryType>()
             .Where(t => t.Map.RowId != 0 && t.PlaceName.RowId != 0)
             .GroupBy(t => t.PlaceName.RowId)
             .ToDictionary(g => g.Key, g => g.First().RowId);
-        if (!placeTerritories.TryGetValue((uint)place, out var territory))
+        if (!placeTerritories.TryGetValue(placeId, out var territory))
             return false;
         OpenMap(territory, x, y);
         return true;

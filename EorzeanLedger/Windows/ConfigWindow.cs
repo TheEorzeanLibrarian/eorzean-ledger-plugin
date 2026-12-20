@@ -3,9 +3,9 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
-using EorzeanMentorTracker.Services;
+using EorzeanLedger.Services;
 
-namespace EorzeanMentorTracker.Windows;
+namespace EorzeanLedger.Windows;
 
 public class ConfigWindow : Window, IDisposable
 {
@@ -24,7 +24,7 @@ public class ConfigWindow : Window, IDisposable
     private bool baselineInProgress;
 
     public ConfigWindow(Plugin plugin, ApiClient apiClient, BaselineImportService baselineImportService)
-        : base("Eorzean Ledger - Settings###EorzeanMentorTrackerConfig")
+        : base("Eorzean Ledger - Settings###EorzeanLedgerConfig")
     {
         this.plugin = plugin;
         this.apiClient = apiClient;
@@ -50,7 +50,8 @@ public class ConfigWindow : Window, IDisposable
 
     public override void Draw()
     {
-        if (!ImGui.BeginTabBar("EorzeanMentorTrackerConfigTabs"))
+        using var content = Plugin.Theme.PushContent();
+        if (!ImGui.BeginTabBar("EorzeanLedgerConfigTabs"))
             return;
 
         if (ImGui.BeginTabItem("General"))
@@ -135,6 +136,13 @@ public class ConfigWindow : Window, IDisposable
         if (ImGui.Checkbox("Sync mounts automatically (on login and zone change)", ref autoSyncMounts))
         {
             Plugin.Configuration.AutoSyncMounts = autoSyncMounts;
+            Plugin.Configuration.Save();
+        }
+
+        var autoSyncBeastmaster = Plugin.Configuration.AutoSyncBeastmaster;
+        if (ImGui.Checkbox("Sync Beastmaster captures automatically", ref autoSyncBeastmaster))
+        {
+            Plugin.Configuration.AutoSyncBeastmaster = autoSyncBeastmaster;
             Plugin.Configuration.Save();
         }
 

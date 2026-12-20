@@ -1,7 +1,7 @@
 using Dalamud.Configuration;
 using System;
 
-namespace EorzeanMentorTracker;
+namespace EorzeanLedger;
 
 [Serializable]
 public class Configuration : IPluginConfiguration
@@ -43,6 +43,11 @@ public class Configuration : IPluginConfiguration
 
     /// <summary>Push the fish and spearfish log on login, after each zone change and after new catches.</summary>
     public bool AutoSyncFish { get; set; } = true;
+
+    /// <summary>Push Master's Bestiary captures on login, after each zone change and after new captures.</summary>
+    public bool AutoSyncBeastmaster { get; set; } = true;
+
+    public bool HideCapturedBeasts { get; set; }
 
     /// <summary>The player's own choice on sharing bite times; null until they make one.</summary>
     public bool? ShareBiteTimes { get; set; }

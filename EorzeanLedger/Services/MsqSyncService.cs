@@ -5,7 +5,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using FFXIVClientStructs.FFXIV.Client.Game;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>Reads completed main scenario quests from the client and pushes them; the website keeps the furthest one.</summary>
 public sealed class MsqSyncService : IDisposable

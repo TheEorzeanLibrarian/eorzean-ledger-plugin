@@ -4,7 +4,7 @@ using Dalamud.Game.Chat;
 using Dalamud.Game.Text;
 using Lumina.Excel.Sheets;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>
 /// Counts "You received a player commendation!" chat messages between duty start and close-out.

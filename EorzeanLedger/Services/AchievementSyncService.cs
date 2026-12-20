@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using Achievement = FFXIVClientStructs.FFXIV.Client.Game.UI.Achievement;
 using AchievementSheet = Lumina.Excel.Sheets.Achievement;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>
 /// Loads completed achievements from the game server without opening the Achievements window

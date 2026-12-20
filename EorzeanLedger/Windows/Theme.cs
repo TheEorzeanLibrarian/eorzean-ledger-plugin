@@ -5,7 +5,7 @@ using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Colors;
 using Dalamud.Interface.ManagedFontAtlas;
 
-namespace EorzeanMentorTracker.Windows;
+namespace EorzeanLedger.Windows;
 
 public enum UiTheme { Dalamud, Light, Dark }
 
@@ -65,9 +65,14 @@ public sealed class Theme : IDisposable
         (ImGuiStyleVar.FrameBorderSize, 1),
     ];
 
+    // Title bar height comes from the font and FramePadding, so those are pushed only inside the window (PushContent).
     private static readonly (ImGuiStyleVar, Vector2)[] Vectors =
     [
         (ImGuiStyleVar.WindowPadding, new Vector2(14, 12)),
+    ];
+
+    private static readonly (ImGuiStyleVar, Vector2)[] ContentVectors =
+    [
         (ImGuiStyleVar.FramePadding, new Vector2(10, 5)),
         (ImGuiStyleVar.ItemSpacing, new Vector2(10, 7)),
         (ImGuiStyleVar.CellPadding, new Vector2(6, 5)),
@@ -108,7 +113,26 @@ public sealed class Theme : IDisposable
 
     public IDisposable PushTitle() => Mode == UiTheme.Dalamud ? Empty : title.Push();
 
-    /// <summary>Pushes the colours, spacing and body font for one window; dispose after the window ends.</summary>
+    /// <summary>Pushes the body font and spacing inside a window's Draw; dispose before Draw returns.</summary>
+    public IDisposable PushContent()
+    {
+        if (Mode == UiTheme.Dalamud)
+            return Empty;
+        foreach (var (style, value) in ContentVectors)
+            ImGui.PushStyleVar(style, value);
+        return new ContentPop(body.Push());
+    }
+
+    private sealed class ContentPop(IDisposable font) : IDisposable
+    {
+        public void Dispose()
+        {
+            font.Dispose();
+            ImGui.PopStyleVar(ContentVectors.Length);
+        }
+    }
+
+    /// <summary>Pushes the colours and window chrome for one window; dispose after the window ends.</summary>
     public IDisposable Push()
     {
         // Only the window background fades; text and frames stay solid.
@@ -122,7 +146,7 @@ public sealed class Theme : IDisposable
             ImGui.PushStyleVar(style, value);
         foreach (var (style, value) in Vectors)
             ImGui.PushStyleVar(style, value);
-        return new Pop(body.Push(), colors.Length);
+        return new Pop(colors.Length);
     }
 
     private static (ImGuiCol, Vector4)[] Colors(Palette p) =>
@@ -173,15 +197,14 @@ public sealed class Theme : IDisposable
         (ImGuiCol.TextSelectedBg, Alpha(p.Highlight, 0.45f)),
     ];
 
-    private static readonly IDisposable Empty = new Pop(null, 0, styles: false);
+    private static readonly IDisposable Empty = new Pop(0, styles: false);
 
-    private sealed class Pop(IDisposable? font, int colors, bool styles = true) : IDisposable
+    private sealed class Pop(int colors, bool styles = true) : IDisposable
     {
         public void Dispose()
         {
             if (!styles)
                 return;
-            font?.Dispose();
             ImGui.PopStyleVar(Floats.Length + Vectors.Length);
             ImGui.PopStyleColor(colors);
         }

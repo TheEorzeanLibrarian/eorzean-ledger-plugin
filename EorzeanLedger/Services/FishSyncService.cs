@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using Lumina.Excel.Sheets;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>Reads the fish and spearfish log from the client and pushes the caught Item ids. Pushes are additive server-side.</summary>
 public sealed class FishSyncService : IDisposable

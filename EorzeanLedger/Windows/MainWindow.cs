@@ -10,9 +10,9 @@ using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.Utility;
 using Dalamud.Utility;
-using EorzeanMentorTracker.Services;
+using EorzeanLedger.Services;
 
-namespace EorzeanMentorTracker.Windows;
+namespace EorzeanLedger.Windows;
 
 public partial class MainWindow : Window, IDisposable
 {
@@ -27,6 +27,7 @@ public partial class MainWindow : Window, IDisposable
     private readonly MsqSyncService msqSync;
     private readonly WebsiteSettingsService websiteSettings;
     private readonly FishSyncService fishSync;
+    private readonly BeastmasterSyncService beastmasterSync;
     private readonly BiteTimerService biteTimer;
     private readonly FishingService fishing;
     private readonly FishAlertService fishAlerts;
@@ -41,8 +42,8 @@ public partial class MainWindow : Window, IDisposable
     private int selectedCategory = -1;
     private string? requestedTab;
 
-    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync, WebsiteSettingsService websiteSettings, FishSyncService fishSync, BiteTimerService biteTimer, FishingService fishing, FishAlertService fishAlerts)
-        : base("Eorzean Ledger###EorzeanMentorTrackerMain")
+    public MainWindow(Plugin plugin, DutyTrackingService dutyTrackingService, ApiClient apiClient, MountSyncService mountSync, AchievementSyncService achievementSync, MsqSyncService msqSync, WebsiteSettingsService websiteSettings, FishSyncService fishSync, BeastmasterSyncService beastmasterSync, BiteTimerService biteTimer, FishingService fishing, FishAlertService fishAlerts)
+        : base("Eorzean Ledger###EorzeanLedgerMain")
     {
         this.plugin = plugin;
         this.dutyTrackingService = dutyTrackingService;
@@ -52,6 +53,7 @@ public partial class MainWindow : Window, IDisposable
         this.msqSync = msqSync;
         this.websiteSettings = websiteSettings;
         this.fishSync = fishSync;
+        this.beastmasterSync = beastmasterSync;
         this.biteTimer = biteTimer;
         this.fishing = fishing;
         this.fishAlerts = fishAlerts;
@@ -89,11 +91,12 @@ public partial class MainWindow : Window, IDisposable
         _ = websiteSettings.LoadAsync();
     }
 
-    private static readonly string[] Sections = ["General", "Mentor", "Mounts", "Achievements", "Scenario", "Fishing"];
+    private static readonly string[] Sections = ["General", "Mentor", "Mounts", "Achievements", "Scenario", "Fishing", "Beastmaster"];
     private string section = "General";
 
     public override void Draw()
     {
+        using var content = Plugin.Theme.PushContent();
         DrawHeader();
         if (requestedTab != null)
         {
@@ -119,6 +122,7 @@ public partial class MainWindow : Window, IDisposable
                 case "Achievements": DrawAchievementsTab(); break;
                 case "Scenario": DrawMsqTab(); break;
                 case "Fishing": DrawFishingTab(); break;
+                case "Beastmaster": DrawBeastmasterTab(); break;
             }
         }
         ImGui.EndChild();
@@ -535,6 +539,7 @@ public partial class MainWindow : Window, IDisposable
             _ = achievementSync.SyncAsync(force: true);
             _ = msqSync.SyncAsync(force: true);
             _ = fishSync.SyncAsync(force: true);
+            _ = beastmasterSync.SyncAsync(force: true);
             LoadMentor();
         }
         ImGui.SameLine();
@@ -564,6 +569,8 @@ public partial class MainWindow : Window, IDisposable
                 msqSync.LastSyncedAt, msqSync.Status);
             OverviewRow("Fishing", fishSync.TotalFish > 0 ? $"{fishSync.CaughtFish} / {fishSync.TotalFish} fish, {fishSync.CaughtSpearfish} / {fishSync.TotalSpearfish} spearfish" : null,
                 fishSync.LastSyncedAt, fishSync.Status);
+            OverviewRow("Beastmaster", $"{beastmasterSync.Beasts.Count(b => beastmasterSync.CapturedIds.Contains(b.Id))} / {beastmasterSync.Beasts.Length}",
+                beastmasterSync.LastSyncedAt, beastmasterSync.Status);
             ImGui.EndTable();
         }
 

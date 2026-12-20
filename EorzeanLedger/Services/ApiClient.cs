@@ -8,7 +8,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading.Tasks;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>Matches the Eorzean Ledger backend's `LogPayload` JSON shape exactly (snake_case, no rename_all).</summary>
 public sealed record PluginRunPayload(
@@ -55,6 +55,30 @@ public sealed record PluginFishResponse(
 
 public sealed record PluginFishPushResponse(
     [property: JsonPropertyName("newly_caught_count")] int NewlyCaughtCount,
+    [property: JsonPropertyName("unknown_ids")] uint[] UnknownIds);
+
+/// <summary>Public `GET beastmaster/monsters` entry: the community spawn data the game lacks.</summary>
+public sealed record BeastReference(
+    [property: JsonPropertyName("slot_number")] int SlotNumber,
+    [property: JsonPropertyName("game_id")] uint? GameId,
+    [property: JsonPropertyName("capture_method")] string? CaptureMethod,
+    [property: JsonPropertyName("map_x")] float? MapX,
+    [property: JsonPropertyName("map_y")] float? MapY);
+
+public sealed record BeastExpansion(
+    [property: JsonPropertyName("expansion")] string Expansion,
+    [property: JsonPropertyName("monsters")] BeastReference[] Monsters);
+
+public sealed record PluginBeastmasterPayload(
+    [property: JsonPropertyName("captured_ids")] uint[] CapturedIds);
+
+/// <summary>Ids are XBMPet row ids.</summary>
+public sealed record PluginBeastmasterResponse(
+    [property: JsonPropertyName("captured_ids")] uint[] CapturedIds,
+    [property: JsonPropertyName("last_synced_at")] DateTimeOffset? LastSyncedAt);
+
+public sealed record PluginBeastmasterPushResponse(
+    [property: JsonPropertyName("newly_captured_count")] int NewlyCapturedCount,
     [property: JsonPropertyName("unknown_ids")] uint[] UnknownIds);
 
 public sealed record BiteReport(
@@ -259,6 +283,15 @@ public sealed class ApiClient : IDisposable
     public Task<ApiResult<PluginFishPushResponse>> PushFishAsync(uint[] caughtIds) =>
         SendAsync<PluginFishPushResponse>(HttpMethod.Post, "plugin/fish", new PluginFishPayload(caughtIds));
 
+    public Task<ApiResult<BeastExpansion[]>> GetBeastReferenceAsync() =>
+        GetCachedAsync<BeastExpansion[]>("beastmaster/monsters", "beasts.json");
+
+    public Task<ApiResult<PluginBeastmasterResponse>> GetBeastmasterProgressAsync() =>
+        SendAsync<PluginBeastmasterResponse>(HttpMethod.Get, "plugin/beastmaster");
+
+    public Task<ApiResult<PluginBeastmasterPushResponse>> PushBeastmasterAsync(uint[] capturedIds) =>
+        SendAsync<PluginBeastmasterPushResponse>(HttpMethod.Post, "plugin/beastmaster", new PluginBeastmasterPayload(capturedIds));
+
     public Task<ApiResult<PluginBitesResponse>> PushBitesAsync(BiteReport[] bites) =>
         SendAsync<PluginBitesResponse>(HttpMethod.Post, "plugin/fish/bites", new PluginBitesPayload(bites));
 
@@ -360,12 +393,12 @@ public sealed class ApiClient : IDisposable
             if (response.IsSuccessStatusCode)
                 return true;
 
-            Plugin.Log.Warning($"[EorzeanMentorTracker] Run submission failed ({(int)response.StatusCode}), queueing for retry.");
+            Plugin.Log.Warning($"[EorzeanLedger] Run submission failed ({(int)response.StatusCode}), queueing for retry.");
             return false;
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "[EorzeanMentorTracker] Run submission threw, queueing for retry.");
+            Plugin.Log.Warning(ex, "[EorzeanLedger] Run submission threw, queueing for retry.");
             return false;
         }
     }
@@ -393,7 +426,7 @@ public sealed class ApiClient : IDisposable
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "[EorzeanMentorTracker] Failed to load pending run queue.");
+            Plugin.Log.Warning(ex, "[EorzeanLedger] Failed to load pending run queue.");
         }
     }
 
@@ -405,7 +438,7 @@ public sealed class ApiClient : IDisposable
         }
         catch (Exception ex)
         {
-            Plugin.Log.Warning(ex, "[EorzeanMentorTracker] Failed to persist pending run queue.");
+            Plugin.Log.Warning(ex, "[EorzeanLedger] Failed to persist pending run queue.");
         }
     }
 }
