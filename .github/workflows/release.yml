@@ -29,23 +29,26 @@ jobs:
         run: |
           set -eu
           VERSION="${GITHUB_REF_NAME#v}"
-          dotnet build EorzeanMentorTracker.slnx -c Release -p:Version="$VERSION"
+          dotnet build ./*.slnx -c Release -p:Version="$VERSION"
 
+      # The tagged commit decides which plugin this is: EorzeanLedger, or the retired EorzeanMentorTracker.
       - name: Collect release asset
         run: |
           set -eu
-          ZIP_PATH=$(find . -iname "latest.zip" -path "*EorzeanMentorTracker*" | head -n1)
+          NAME=$(basename "$(find . -name '*.csproj' -not -path './bin/*' | head -n1)" .csproj)
+          echo "PLUGIN_NAME=$NAME" >> "$GITHUB_ENV"
+          ZIP_PATH=$(find . -iname "latest.zip" -path "*$NAME*" | head -n1)
           if [ -z "$ZIP_PATH" ]; then
             echo "No packaged zip found under bin/ - did DalamudPackager run?" >&2
             exit 1
           fi
           mkdir -p dist/release
-          cp "$ZIP_PATH" dist/release/EorzeanMentorTracker.zip
+          cp "$ZIP_PATH" "dist/release/$NAME.zip"
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/release/EorzeanMentorTracker.zip
+          files: dist/release/${{ env.PLUGIN_NAME }}.zip
           # Lists the PRs merged since the previous tag; edit the release to add a summary.
           generate_release_notes: true
 
@@ -55,12 +58,12 @@ jobs:
         run: |
           set -eu
           VERSION="${GITHUB_REF_NAME#v}"
-          DOWNLOAD_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/EorzeanMentorTracker.zip"
+          DOWNLOAD_URL="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${PLUGIN_NAME}.zip"
           # Edit main's copy, not the tag's: main may have moved since the tag.
           API="repos/${GITHUB_REPOSITORY}/contents/repo.json"
           gh api "$API?ref=main" -H "Accept: application/vnd.github.raw" > repo.main.json
-          jq --arg v "$VERSION" --arg u "$DOWNLOAD_URL" \
-            'map(.AssemblyVersion = $v | .DownloadLinkInstall = $u | .DownloadLinkTesting = $u | .DownloadLinkUpdate = $u)' \
+          jq --arg n "$PLUGIN_NAME" --arg v "$VERSION" --arg u "$DOWNLOAD_URL" \
+            'map(if .InternalName == $n then .AssemblyVersion = $v | .DownloadLinkInstall = $u | .DownloadLinkTesting = $u | .DownloadLinkUpdate = $u else . end)' \
             repo.main.json > repo.new.json
           if cmp -s repo.main.json repo.new.json; then
             echo "repo.json unchanged"

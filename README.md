@@ -37,6 +37,12 @@ ledger up to date while you play: Mentor runs, mounts, achievements and main sce
   bait and bite time so the website can show bite times per bait. Escaped fish are not sent. It is
   on while fish sync is on and off when it is off, until you change it in the Fishing tab or Settings.
 
+### Beastmaster
+- Syncs the beasts in your Master's Bestiary to your character on the website. The game only loads
+  your captures once the Master's Bestiary has been opened, so **Sync now** opens it and syncs as it
+  loads; after that, new captures sync on their own.
+- Lists every beast with its lore, zone, capture method and a map flag for its spawn area.
+
 ### General
 - An overview of every sync, with a **Sync everything** button.
 - Website settings in game: which sections and Mentor stats your public profile shows.
@@ -54,6 +60,7 @@ ledger up to date while you play: Mentor runs, mounts, achievements and main sce
 | `/el achievements` (or `/el ach`) | The Achievements tab |
 | `/el msq` (or `/el scenario`) | The Scenario tab |
 | `/el fishing` (or `/el fish`) | The Fishing tab |
+| `/el beastmaster` (or `/el bst`) | The Beastmaster tab |
 | `/el settings` | The settings window |
 
 ## Installing

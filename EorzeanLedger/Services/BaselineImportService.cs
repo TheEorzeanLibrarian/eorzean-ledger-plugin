@@ -1,7 +1,7 @@
 using System.Threading.Tasks;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>
 /// Reads the player's lifetime Mentor Roulette clear count off milestone achievement progress,

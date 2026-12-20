@@ -4,7 +4,7 @@ using Dalamud.Game.Text.SeStringHandling;
 using Dalamud.Plugin.Services;
 using Lumina.Excel.Sheets;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>
 /// Per-fish alerts a set number of real minutes before a window opens, like the website's "Notify me":

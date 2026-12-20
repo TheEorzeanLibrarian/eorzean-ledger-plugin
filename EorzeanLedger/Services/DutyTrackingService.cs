@@ -3,7 +3,7 @@ using System.Threading.Tasks;
 using Dalamud.Game.DutyState;
 using Lumina.Excel.Sheets;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>
 /// State machine for a single Mentor Roulette run: detects roulette entry, times the run, and
@@ -80,7 +80,7 @@ public sealed class DutyTrackingService : IDisposable
         if (!isMentorRoulette && Plugin.Configuration.DevModeTrackAnyDuty)
         {
             Plugin.Log.Warning(
-                "[EorzeanMentorTracker] DEV MODE: tracking a non-Mentor-Roulette duty for testing purposes.");
+                "[EorzeanLedger] DEV MODE: tracking a non-Mentor-Roulette duty for testing purposes.");
             isMentorRoulette = true;
         }
 
@@ -106,7 +106,7 @@ public sealed class DutyTrackingService : IDisposable
         commendationTracker.Reset();
         isTrackingRun = true;
         CurrentStatus = "Tracking";
-        Plugin.Log.Information($"[EorzeanMentorTracker] Mentor Roulette duty started: {duty.Value.Name}");
+        Plugin.Log.Information($"[EorzeanLedger] Mentor Roulette duty started: {duty.Value.Name}");
     }
 
     private void OnDutyCompleted(IDutyStateEventArgs args)
@@ -144,7 +144,7 @@ public sealed class DutyTrackingService : IDisposable
         var job = RouletteResolver.ResolveJobAbbreviation(jobId);
 
         Plugin.Log.Information(
-            $"[EorzeanMentorTracker] Duty finished '{dutyName}' job={job} status={status} minutes={elapsedMinutes} seconds={elapsedSeconds}");
+            $"[EorzeanLedger] Duty finished '{dutyName}' job={job} status={status} minutes={elapsedMinutes} seconds={elapsedSeconds}");
 
         // There's no fixed timer on the commendation prompt, so a slow party member's
         // commendation can land after we've left. 60s catches most of them without holding

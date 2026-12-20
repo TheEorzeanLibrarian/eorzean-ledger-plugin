@@ -2,7 +2,7 @@ using System;
 using Dalamud.Game;
 using Lumina.Excel.Sheets;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>
 /// Resolves whether a duty was entered via Duty Roulette: Mentor, and maps it to the duty

@@ -7,9 +7,9 @@ using Dalamud.Interface;
 using Dalamud.Interface.Components;
 using Dalamud.Interface.Textures;
 using Dalamud.Utility;
-using EorzeanMentorTracker.Services;
+using EorzeanLedger.Services;
 
-namespace EorzeanMentorTracker.Windows;
+namespace EorzeanLedger.Windows;
 
 public partial class MainWindow
 {

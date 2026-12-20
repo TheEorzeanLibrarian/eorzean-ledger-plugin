@@ -8,7 +8,7 @@ using FFXIVClientStructs.FFXIV.Client.Game.Event;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using FFXIVClientStructs.FFXIV.Client.UI.Agent;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>A bite measured from the line landing to the bite, waiting for the catch to name the fish.</summary>
 public sealed record PendingBite(uint BaitId, int BiteMs, long At);

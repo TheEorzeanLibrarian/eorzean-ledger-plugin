@@ -3,10 +3,10 @@ using Dalamud.Interface.Windowing;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
-using EorzeanMentorTracker.Services;
-using EorzeanMentorTracker.Windows;
+using EorzeanLedger.Services;
+using EorzeanLedger.Windows;
 
-namespace EorzeanMentorTracker;
+namespace EorzeanLedger;
 
 public sealed class Plugin : IDalamudPlugin
 {
@@ -32,7 +32,7 @@ public sealed class Plugin : IDalamudPlugin
     /// <summary>True only for a local "Dev Plugin Location" build; gates the Settings window's Dev tab.</summary>
     public static bool IsDevInstall => PluginInterface.IsDev;
 
-    public readonly WindowSystem WindowSystem = new("EorzeanMentorTracker");
+    public readonly WindowSystem WindowSystem = new("EorzeanLedger");
     private readonly ConfigWindow configWindow;
     private readonly MainWindow mainWindow;
 
@@ -45,12 +45,14 @@ public sealed class Plugin : IDalamudPlugin
     private readonly MsqSyncService msqSyncService;
     private readonly WebsiteSettingsService websiteSettingsService;
     private readonly FishSyncService fishSyncService;
+    private readonly BeastmasterSyncService beastmasterSyncService;
     private readonly BiteTimerService biteTimerService;
     private readonly FishingService fishingService;
     private readonly FishAlertService fishAlertService;
 
     public Plugin()
     {
+        MigrateLegacyConfig();
         Configuration = PluginInterface.GetPluginConfig() as Configuration ?? new Configuration();
 
         if (!IsDevInstall && Configuration.ApiBaseUrl != Configuration.ProductionApiBaseUrl)
@@ -69,12 +71,13 @@ public sealed class Plugin : IDalamudPlugin
         msqSyncService = new MsqSyncService(apiClient);
         websiteSettingsService = new WebsiteSettingsService(apiClient, msqSyncService);
         fishSyncService = new FishSyncService(apiClient);
+        beastmasterSyncService = new BeastmasterSyncService(apiClient);
         biteTimerService = new BiteTimerService(apiClient);
         fishingService = new FishingService(apiClient, fishSyncService);
         fishAlertService = new FishAlertService(fishingService);
 
         configWindow = new ConfigWindow(this, apiClient, baselineImportService);
-        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService, fishSyncService, biteTimerService, fishingService, fishAlertService);
+        mainWindow = new MainWindow(this, dutyTrackingService, apiClient, mountSyncService, achievementSyncService, msqSyncService, websiteSettingsService, fishSyncService, beastmasterSyncService, biteTimerService, fishingService, fishAlertService);
 
         WindowSystem.AddWindow(configWindow);
         WindowSystem.AddWindow(mainWindow);
@@ -86,7 +89,7 @@ public sealed class Plugin : IDalamudPlugin
         });
         CommandManager.AddHandler(CommandNameShort, new CommandInfo(OnCommand)
         {
-            HelpMessage = "Opens the Eorzean Ledger window.\n• /el or /eorzeanledger\n• /el general, mentor, mounts, achievements, msq, fishing or settings",
+            HelpMessage = "Opens the Eorzean Ledger window.\n• /el or /eorzeanledger\n• /el general, mentor, mounts, achievements, msq, fishing, beastmaster or settings",
         });
 
         PluginInterface.UiBuilder.Draw += WindowSystem.Draw;
@@ -112,6 +115,7 @@ public sealed class Plugin : IDalamudPlugin
         achievementSyncService.Dispose();
         msqSyncService.Dispose();
         fishSyncService.Dispose();
+        beastmasterSyncService.Dispose();
         biteTimerService.Dispose();
         fishAlertService.Dispose();
         commendationTracker.Dispose();
@@ -122,7 +126,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandNameShort);
     }
 
-    private const string CommandUsage = "general | mentor | mounts | achievements (ach) | msq (scenario) | fishing (fish) | settings";
+    private const string CommandUsage = "general | mentor | mounts | achievements (ach) | msq (scenario) | fishing (fish) | beastmaster (bst) | settings";
 
     private void OnCommand(string command, string args)
     {
@@ -149,6 +153,9 @@ public sealed class Plugin : IDalamudPlugin
             case "fishing" or "fish":
                 mainWindow.OpenTab("Fishing");
                 break;
+            case "beastmaster" or "bst":
+                mainWindow.OpenTab("Beastmaster");
+                break;
             case "settings" or "config":
                 configWindow.IsOpen = true;
                 break;
@@ -156,6 +163,17 @@ public sealed class Plugin : IDalamudPlugin
                 ChatGui.PrintError($"Unknown option \"{args.Trim()}\". Use {command} [{CommandUsage}].");
                 break;
         }
+    }
+
+    // Until 0.2 the plugin was named EorzeanMentorTracker; carry its settings (token, alerts) over once.
+    private static void MigrateLegacyConfig()
+    {
+        var target = PluginInterface.ConfigFile;
+        var legacy = new System.IO.FileInfo(System.IO.Path.Combine(target.DirectoryName!, "EorzeanMentorTracker.json"));
+        if (target.Exists || !legacy.Exists)
+            return;
+        var json = System.IO.File.ReadAllText(legacy.FullName).Replace("EorzeanMentorTracker", "EorzeanLedger");
+        System.IO.File.WriteAllText(target.FullName, json);
     }
 
     public void ToggleConfigUi() => configWindow.Toggle();

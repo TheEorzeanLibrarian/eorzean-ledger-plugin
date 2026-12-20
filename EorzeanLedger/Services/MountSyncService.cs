@@ -6,7 +6,7 @@ using System.Threading.Tasks;
 using FFXIVClientStructs.FFXIV.Client.Game.UI;
 using Mount = Lumina.Excel.Sheets.Mount;
 
-namespace EorzeanMentorTracker.Services;
+namespace EorzeanLedger.Services;
 
 /// <summary>Reads unlocked mounts from the client and pushes them to the website. Pushes are additive server-side.</summary>
 public sealed class MountSyncService : IDisposable
