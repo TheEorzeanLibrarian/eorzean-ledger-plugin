@@ -129,7 +129,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(CommandNameShort);
     }
 
-    private const string CommandUsage = "general | mentor | mounts | achievements (ach) | msq (scenario) | fishing (fish) | beastmaster (bst) | relics | settings";
+    private const string CommandUsage = "general | mentor | msq (scenario) | beastmaster (bst) | achievements (ach) | relics | mounts | fishing (fish) | settings";
 
     private void OnCommand(string command, string args)
     {

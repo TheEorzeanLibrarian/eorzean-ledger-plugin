@@ -91,11 +91,12 @@ public partial class MainWindow : Window, IDisposable
         _ = websiteSettings.LoadAsync();
     }
 
+    // General, then the website's volumes I to VII in their order.
     private static readonly (string Name, FontAwesomeIcon Icon)[] Sections =
     [
-        ("General", FontAwesomeIcon.Home), ("Mentor", FontAwesomeIcon.UserGraduate), ("Mounts", FontAwesomeIcon.Horse),
-        ("Achievements", FontAwesomeIcon.Trophy), ("Scenario", FontAwesomeIcon.BookOpen), ("Fishing", FontAwesomeIcon.Fish),
-        ("Beastmaster", FontAwesomeIcon.Paw), ("Relics", FontAwesomeIcon.Gavel),
+        ("General", FontAwesomeIcon.Home), ("Mentor", FontAwesomeIcon.UserGraduate), ("Scenario", FontAwesomeIcon.BookOpen),
+        ("Beastmaster", FontAwesomeIcon.Paw), ("Achievements", FontAwesomeIcon.Trophy), ("Relics", FontAwesomeIcon.Gavel),
+        ("Mounts", FontAwesomeIcon.Horse), ("Fishing", FontAwesomeIcon.Fish),
     ];
 
     // Below this content width the navigation shrinks to icons on its own.
@@ -482,18 +483,18 @@ public partial class MainWindow : Window, IDisposable
         }
     }
 
-    private static readonly string[] SectionKeys = ["show_mentor", "show_msq", "show_mounts", "show_achievements", "show_relics", "show_beastmaster", "show_fishing"];
+    private static readonly string[] SectionKeys = ["show_mentor", "show_msq", "show_beastmaster", "show_achievements", "show_relics", "show_mounts", "show_fishing"];
 
     private void DrawGeneralTab()
     {
         if (ImGui.Button("Sync everything") && Plugin.ClientState.IsLoggedIn)
         {
-            _ = mountSync.SyncAsync(force: true);
-            _ = achievementSync.SyncAsync(force: true);
-            _ = msqSync.SyncAsync(force: true);
-            _ = fishSync.SyncAsync(force: true);
-            _ = beastmasterSync.SyncAsync(force: true);
             LoadMentor();
+            _ = msqSync.SyncAsync(force: true);
+            _ = beastmasterSync.SyncAsync(force: true);
+            _ = achievementSync.SyncAsync(force: true);
+            _ = mountSync.SyncAsync(force: true);
+            _ = fishSync.SyncAsync(force: true);
         }
         ImGui.SameLine();
         if (ImGui.Button("Open profile on Eorzean Ledger"))
@@ -508,22 +509,22 @@ public partial class MainWindow : Window, IDisposable
 
             OverviewRow("Mentor", mentor?.Value is { } m ? $"{m.TotalClears} clears, {m.CommendationsTotal} commendations" : null, null,
                 mentor?.NotAvailable == true ? "Not supported by the website yet." : mentor?.Error);
-            var mounts = mountSync.Mounts;
-            OverviewRow("Mounts", mounts.Length > 0 ? $"{mounts.Count(x => mountSync.CollectedIds.Contains(x.Id))} / {mounts.Length}" : null,
-                mountSync.LastSyncedAt, mountSync.Status);
-            var achievements = achievementSync.Achievements;
-            OverviewRow("Achievements", achievements.Length > 0 ? $"{achievements.Count(a => achievementSync.CompletedIds.Contains(a.Id))} / {achievements.Length}" : null,
-                achievementSync.LastSyncedAt, achievementSync.Status);
             var quests = msqSync.Quests;
             var furthest = msqSync.CompletedIds.Count > 0
                 ? quests.LastOrDefault(q => msqSync.CompletedIds.Contains(q.Id))
                 : quests.FirstOrDefault(q => q.Id == msqSync.CurrentQuestId);
             OverviewRow("Scenario", quests.Length > 0 ? $"{furthest?.SortOrder ?? 0} / {quests.Length}" + (furthest != null ? $", {furthest.Name}" : "") : null,
                 msqSync.LastSyncedAt, msqSync.Status);
-            OverviewRow("Fishing", fishSync.TotalFish > 0 ? $"{fishSync.CaughtFish} / {fishSync.TotalFish} fish, {fishSync.CaughtSpearfish} / {fishSync.TotalSpearfish} spearfish" : null,
-                fishSync.LastSyncedAt, fishSync.Status);
             OverviewRow("Beastmaster", $"{beastmasterSync.Beasts.Count(b => beastmasterSync.CapturedIds.Contains(b.Id))} / {beastmasterSync.Beasts.Length}",
                 beastmasterSync.LastSyncedAt, beastmasterSync.Status);
+            var achievements = achievementSync.Achievements;
+            OverviewRow("Achievements", achievements.Length > 0 ? $"{achievements.Count(a => achievementSync.CompletedIds.Contains(a.Id))} / {achievements.Length}" : null,
+                achievementSync.LastSyncedAt, achievementSync.Status);
+            var mounts = mountSync.Mounts;
+            OverviewRow("Mounts", mounts.Length > 0 ? $"{mounts.Count(x => mountSync.CollectedIds.Contains(x.Id))} / {mounts.Length}" : null,
+                mountSync.LastSyncedAt, mountSync.Status);
+            OverviewRow("Fishing", fishSync.TotalFish > 0 ? $"{fishSync.CaughtFish} / {fishSync.TotalFish} fish, {fishSync.CaughtSpearfish} / {fishSync.TotalSpearfish} spearfish" : null,
+                fishSync.LastSyncedAt, fishSync.Status);
             ImGui.EndTable();
         }
 
