@@ -98,6 +98,14 @@ public sealed class RelicService(ApiClient apiClient)
         loading = false;
     }
 
+    public async Task ReloadProgressAsync()
+    {
+        var progress = await apiClient.GetRelicProgressAsync();
+        if (progress.Value is { } value)
+            Progress = value;
+        Error = progress.Error;
+    }
+
     private async Task LoadDetailAsync(int lineId)
     {
         var result = await apiClient.GetRelicLineDetailAsync(lineId);

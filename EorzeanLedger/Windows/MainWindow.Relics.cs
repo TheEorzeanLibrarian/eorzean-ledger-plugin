@@ -19,12 +19,28 @@ public partial class MainWindow
     private int selectedRelicLine = -1;
     private int selectedRelicStage = -1;
     private Dictionary<uint, uint>? itemIcons;
+    private DateTimeOffset? relicsSyncedFrom;
 
     private void DrawRelicsTab()
     {
         _ = relics.LoadAsync();
+        // Pushed achievements update relic stages on the website; pick those up after every achievement sync.
+        if (achievementSync.LastSyncedAt != relicsSyncedFrom)
+        {
+            relicsSyncedFrom = achievementSync.LastSyncedAt;
+            _ = relics.ReloadProgressAsync();
+        }
+        var busy = achievementSync.IsBusy;
+        ImGui.BeginDisabled(busy || !Plugin.ClientState.IsLoggedIn);
+        if (ImGui.Button(busy ? "Syncing..." : "Sync from achievements"))
+            _ = achievementSync.SyncAsync(force: true);
+        ImGui.EndDisabled();
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip("Reads your relic weapon achievements and marks the stages each job has reached.");
+        Flow(false, ButtonWidth("Relic Ledger (website)"));
         if (ImGui.Button("Relic Ledger (website)"))
             Util.OpenLink($"{SiteBaseUrl()}/relics");
+        ImGui.TextDisabled(achievementSync.Status);
         if (relics.Error is { } error)
         {
             ImGui.SameLine();
