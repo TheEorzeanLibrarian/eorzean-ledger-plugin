@@ -3,7 +3,7 @@
     "Author": "The Eorzean Librarian Team",
     "Name": "Eorzean Ledger",
     "InternalName": "EorzeanLedger",
-    "AssemblyVersion": "0.2.0.0",
+    "AssemblyVersion": "0.3.0.0",
     "Description": "The in-game companion for Eorzean Ledger (eorzeanledger.com). Link your character once with a plugin token, and the plugin keeps your ledger up to date while you play.\n\n• Mentor: detects Duty Roulette: Mentor runs, times them, counts commendations and submits each clear. A one-time import covers runs from before you installed the plugin.\n• Mounts: syncs the mounts you own. Browse missing and collected mounts with icons, open any mount on the website, and right-click an owned mount to summon it.\n• Achievements: syncs your completed achievements on login. Search every category by topic, zone, quest or expansion (try \"fishing La Noscea\"), see icons and details on hover, and left-click to flag where to do it on the map.\n• Scenario: syncs your main scenario quest progress and shows your latest completed quest.\n• Fishing: the whole Fishing Log in game with live windows, catch steps and where to get each bait. Flag a fish's spot on the map, set alerts or in-game alarms, and sync the fish you catch. Optionally shares bite times for the community bite timers.\n• Beastmaster: syncs your Master's Bestiary captures and lists every beast with its lore, zone, capture method and a map flag for its spawn area, optionally grouped by region.\n• General: an overview of every sync, plus your website settings such as public profile sections.\n• Spoiler hiding: optionally hides mounts, achievements and quests from patches past your story progress, in game and on the website.\n\nCommands: /el (or /eorzeanledger) opens the window. /el general, mentor, mounts, achievements (ach), msq (scenario), fishing (fish), beastmaster (bst) or settings opens that tab.",
     "Punchline": "Syncs your Mentor runs, mounts, achievements, MSQ, fish and Beastmaster captures with Eorzean Ledger.",
     "RepoUrl": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin",
@@ -22,9 +22,9 @@
     ],
     "DalamudApiLevel": 15,
     "IconUrl": "https://raw.githubusercontent.com/TheEorzeanLibrarian/eorzean-ledger-plugin/main/Data/icon.png",
-    "DownloadLinkInstall": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.2.0.0/EorzeanLedger.zip",
-    "DownloadLinkTesting": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.2.0.0/EorzeanLedger.zip",
-    "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.2.0.0/EorzeanLedger.zip",
+    "DownloadLinkInstall": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.3.0.0/EorzeanLedger.zip",
+    "DownloadLinkTesting": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.3.0.0/EorzeanLedger.zip",
+    "DownloadLinkUpdate": "https://github.com/TheEorzeanLibrarian/eorzean-ledger-plugin/releases/download/v0.3.0.0/EorzeanLedger.zip",
     "DownloadCount": 6
   },
   {
