@@ -125,8 +125,13 @@ public partial class MainWindow
         }
     }
 
+    // The capture text names the wild monster to Gauge, which often differs from the bestiary name.
+    private static string? CaptureTarget(string? captureMethod) =>
+        captureMethod == null ? null : System.Text.RegularExpressions.Regex.Match(captureMethod, "use Gauge on (.+?), weaken") is { Success: true } m ? m.Groups[1].Value : null;
+
     private void DrawBeastDetail(BeastInfo beast)
     {
+        var reference = beastmasterSync.Reference.GetValueOrDefault(beast.Id);
         DrawIcon(beast.Icon, 48);
         ImGui.SameLine();
         ImGui.BeginGroup();
@@ -137,6 +142,8 @@ public partial class MainWindow
             ImGui.TextColored(Collected, "Captured");
         else
             ImGui.TextDisabled("Not captured yet");
+        if (!beastmasterSync.CapturedIds.Contains(beast.Id) && CaptureTarget(reference?.CaptureMethod) is { } target)
+            ImGui.TextColored(Theme.Accent, $"Capture: {target}");
         ImGui.EndGroup();
         ImGui.SameLine();
         WebsiteButton($"beast{beast.Id}", $"{SiteBaseUrl()}/beastmaster/{Slugify(beast.Name)}-{beast.Id}");
@@ -145,7 +152,6 @@ public partial class MainWindow
         if (beast.Description.Length > 0)
             ImGui.TextDisabled(beast.Description);
 
-        var reference = beastmasterSync.Reference.GetValueOrDefault(beast.Id);
         ImGui.Separator();
         ImGui.TextUnformatted("Where");
         ImGui.TextWrapped(beast.Location ?? "Unknown");
