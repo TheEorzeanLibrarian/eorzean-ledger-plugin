@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Textures;
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.Utility;
@@ -91,7 +92,15 @@ public partial class MainWindow : Window, IDisposable
         _ = websiteSettings.LoadAsync();
     }
 
-    private static readonly string[] Sections = ["General", "Mentor", "Mounts", "Achievements", "Scenario", "Fishing", "Beastmaster"];
+    private static readonly (string Name, FontAwesomeIcon Icon)[] Sections =
+    [
+        ("General", FontAwesomeIcon.Home), ("Mentor", FontAwesomeIcon.UserGraduate), ("Mounts", FontAwesomeIcon.Horse),
+        ("Achievements", FontAwesomeIcon.Trophy), ("Scenario", FontAwesomeIcon.BookOpen), ("Fishing", FontAwesomeIcon.Fish),
+        ("Beastmaster", FontAwesomeIcon.Paw),
+    ];
+
+    // Below this content width the navigation shrinks to icons on its own.
+    private const float NarrowWidth = 640;
     private string section = "General";
 
     public override void Draw()
@@ -105,9 +114,15 @@ public partial class MainWindow : Window, IDisposable
         }
 
         var scale = ImGuiHelpers.GlobalScale;
-        if (ImGui.BeginChild("Nav", new Vector2(150 * scale, 0)))
-            foreach (var name in Sections)
-                DrawNavItem(name);
+        var narrow = ImGui.GetContentRegionAvail().X < NarrowWidth * scale;
+        var compact = narrow || Plugin.Configuration.CompactNav;
+        if (ImGui.BeginChild("Nav", new Vector2((compact ? 44 : 150) * scale, 0)))
+        {
+            if (!narrow)
+                DrawNavToggle(compact);
+            foreach (var (name, icon) in Sections)
+                DrawNavItem(name, icon, compact);
+        }
         ImGui.EndChild();
         ImGui.SameLine();
         if (ImGui.BeginChild("Section", Vector2.Zero))
@@ -149,15 +164,47 @@ public partial class MainWindow : Window, IDisposable
     }
 
     // Book-style navigation: the active section gets a gilt bar and a tinted row.
-    private void DrawNavItem(string name)
+    private static void DrawNavToggle(bool compact)
+    {
+        ImGui.PushStyleColor(ImGuiCol.Text, Theme.Muted);
+        using (Plugin.PluginInterface.UiBuilder.IconFontHandle.Push())
+        {
+            var icon = compact ? FontAwesomeIcon.AngleDoubleRight : FontAwesomeIcon.AngleDoubleLeft;
+            if (ImGui.Selectable($"  {icon.ToIconString()}##navtoggle", false, ImGuiSelectableFlags.None, new Vector2(0, ImGui.GetTextLineHeight() * 1.6f)))
+                ToggleCompactNav();
+        }
+        ImGui.PopStyleColor();
+        if (ImGui.IsItemHovered())
+            ImGui.SetTooltip(compact ? "Show section names" : "Collapse to icons");
+    }
+
+    private static void ToggleCompactNav()
+    {
+        Plugin.Configuration.CompactNav = !Plugin.Configuration.CompactNav;
+        Plugin.Configuration.Save();
+    }
+
+    private void DrawNavItem(string name, FontAwesomeIcon icon, bool compact)
     {
         var active = section == name;
         var height = ImGui.GetTextLineHeight() * 1.9f;
         var pos = ImGui.GetCursorScreenPos();
-        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(0, 0.5f));
+        ImGui.PushStyleVar(ImGuiStyleVar.SelectableTextAlign, new Vector2(compact ? 0.5f : 0, 0.5f));
         if (!active)
             ImGui.PushStyleColor(ImGuiCol.Text, Theme.Muted);
-        if (ImGui.Selectable($"   {name}##nav", active, ImGuiSelectableFlags.None, new Vector2(0, height)))
+        bool clicked;
+        if (compact)
+        {
+            using (Plugin.PluginInterface.UiBuilder.IconFontHandle.Push())
+                clicked = ImGui.Selectable($"{icon.ToIconString()}##nav{name}", active, ImGuiSelectableFlags.None, new Vector2(0, height));
+            if (ImGui.IsItemHovered())
+                ImGui.SetTooltip(name);
+        }
+        else
+        {
+            clicked = ImGui.Selectable($"   {name}##nav", active, ImGuiSelectableFlags.None, new Vector2(0, height));
+        }
+        if (clicked)
             section = name;
         if (!active)
             ImGui.PopStyleColor();

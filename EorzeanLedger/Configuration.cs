@@ -79,6 +79,9 @@ public class Configuration : IPluginConfiguration
 
     public bool HideCapturedBeasts { get; set; }
 
+    /// <summary>Main window navigation shows icons only.</summary>
+    public bool CompactNav { get; set; }
+
     /// <summary>The player's own choice on sharing bite times; null until they make one.</summary>
     public bool? ShareBiteTimes { get; set; }
 
