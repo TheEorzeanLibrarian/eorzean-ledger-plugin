@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Threading.Tasks;
 using Dalamud.Bindings.ImGui;
 using Dalamud.Interface.Windowing;
+using Dalamud.Utility;
 using EorzeanLedger.Services;
 
 namespace EorzeanLedger.Windows;
@@ -102,6 +103,8 @@ public class ConfigWindow : Window, IDisposable
     {
         ImGui.TextWrapped("Visit https://eorzeanledger.com/, go to Settings > Plugins, and " +
                            "generate (or regenerate) your plugin token there. Paste it below.");
+        if (ImGui.Button("Need help? Join our Discord"))
+            Util.OpenLink(Plugin.DiscordInviteUrl);
         ImGui.Spacing();
 
         ImGui.SetNextItemWidth(-1);
