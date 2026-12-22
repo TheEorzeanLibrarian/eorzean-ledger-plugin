@@ -43,6 +43,10 @@ ledger up to date while you play: Mentor runs, mounts, achievements and main sce
   loads; after that, new captures sync on their own.
 - Lists every beast with its lore, zone, capture method and a map flag for its spawn area.
 
+### Discord
+- The Discord logo next to your name and the button in the settings open the invite to the
+  [Eorzean Ledger Discord](https://discord.gg/B4pgT3CVsd) in your browser.
+
 ### General
 - An overview of every sync, with a **Sync everything** button.
 - Website settings in game: which sections and Mentor stats your public profile shows.

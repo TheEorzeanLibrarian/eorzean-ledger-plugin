@@ -152,9 +152,12 @@ public partial class MainWindow : Window, IDisposable
         var linked = Plugin.Configuration.LinkedCharacterName;
         var who = string.IsNullOrEmpty(linked) ? "Not connected yet" : linked;
         var settingsWidth = ImGui.CalcTextSize("Settings").X + ImGui.GetStyle().FramePadding.X * 2;
-        ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - ImGui.CalcTextSize(who).X - settingsWidth - ImGui.GetStyle().ItemSpacing.X);
+        var discordSize = ImGui.GetFrameHeight();
+        ImGui.SameLine(ImGui.GetWindowContentRegionMax().X - ImGui.CalcTextSize(who).X - discordSize - settingsWidth - ImGui.GetStyle().ItemSpacing.X * 2);
         ImGui.AlignTextToFramePadding();
         ImGui.TextDisabled(who);
+        ImGui.SameLine();
+        DrawDiscordButton(discordSize);
         ImGui.SameLine();
         if (ImGui.Button("Settings"))
             plugin.ToggleConfigUi();
@@ -163,6 +166,22 @@ public partial class MainWindow : Window, IDisposable
         var width = ImGui.GetContentRegionAvail().X;
         ImGui.GetWindowDrawList().AddLine(start, start + new Vector2(width, 0), ImGui.GetColorU32(Theme.Rule), 1.5f);
         ImGui.Dummy(new Vector2(0, 4));
+    }
+
+    private static void DrawDiscordButton(float size)
+    {
+        if (ImGui.InvisibleButton("discord", new Vector2(size)))
+            Util.OpenLink(Plugin.DiscordInviteUrl);
+        var hovered = ImGui.IsItemHovered();
+        if (hovered)
+        {
+            ImGui.SetMouseCursor(ImGuiMouseCursor.Hand);
+            ImGui.SetTooltip("Join our Discord. Opens in your browser.");
+        }
+        var path = Path.Combine(Plugin.PluginInterface.AssemblyLocation.Directory!.FullName, "Icons", "discord.png");
+        var icon = Plugin.TextureProvider.GetFromFile(path).GetWrapOrEmpty();
+        var tint = hovered ? Vector4.One : new Vector4(1, 1, 1, 0.8f);
+        ImGui.GetWindowDrawList().AddImage(icon.Handle, ImGui.GetItemRectMin(), ImGui.GetItemRectMax(), Vector2.Zero, Vector2.One, ImGui.GetColorU32(tint));
     }
 
     // Book-style navigation: the active section gets a gilt bar and a tinted row.
