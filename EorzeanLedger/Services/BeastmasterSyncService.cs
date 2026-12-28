@@ -39,13 +39,19 @@ public sealed class BeastmasterSyncService : IDisposable
     public int RawUnlockedBits { get; private set; }
     public TimeSpan? FirstCapturesAfterLogin { get; private set; }
 
+    // XBMPet row 33 (Coeurl) lists Outer La Noscea, but Master Coeurl spawns in Upper La Noscea (PlaceName 34).
+    private static readonly Dictionary<uint, uint> PlaceOverrides = new()
+    {
+        [33] = 34,
+    };
+
     public BeastmasterSyncService(ApiClient apiClient)
     {
         this.apiClient = apiClient;
         Beasts = Plugin.DataManager.GetExcelSheet<XBMPet>()
             .Where(row => row.Pet.RowId != 0)
             .Select(row => new BeastInfo(row.RowId, Capitalize(row.Pet.Value.Name.ExtractText()), row.Icon, row.Description.ExtractText(),
-                LocationName(row), row.LocationKey == 1 ? row.Location.RowId : null))
+                LocationName(row), EffectivePlaceId(row)))
             .ToArray();
         Plugin.ClientState.Login += OnLogin;
         Plugin.ClientState.TerritoryChanged += OnTerritoryChanged;
@@ -66,12 +72,23 @@ public sealed class BeastmasterSyncService : IDisposable
     /// <summary>Spawn coordinates and capture text from the website, keyed by XBMPet id.</summary>
     public Dictionary<uint, BeastReference> Reference { get; private set; } = [];
 
-    private static string? LocationName(XBMPet row) => row.LocationKey switch
+    private static uint? EffectivePlaceId(XBMPet row) =>
+        PlaceOverrides.TryGetValue(row.RowId, out var placeId) ? placeId : row.LocationKey == 1 ? row.Location.RowId : null;
+
+    private static string? PlaceNameText(uint placeId) =>
+        Capitalize(Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.PlaceName>().GetRowOrDefault(placeId)?.Name.ExtractText() ?? "") is { Length: > 0 } name ? name : null;
+
+    private static string? LocationName(XBMPet row)
     {
-        1 => Capitalize(Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.PlaceName>().GetRowOrDefault(row.Location.RowId)?.Name.ExtractText() ?? ""),
-        2 => Capitalize(Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.ContentFinderCondition>().GetRowOrDefault(row.Location.RowId)?.Name.ExtractText() ?? ""),
-        _ => null,
-    } is { Length: > 0 } name ? name : null;
+        if (PlaceOverrides.TryGetValue(row.RowId, out var placeId))
+            return PlaceNameText(placeId);
+        return (row.LocationKey switch
+        {
+            1 => PlaceNameText(row.Location.RowId),
+            2 => Capitalize(Plugin.DataManager.GetExcelSheet<Lumina.Excel.Sheets.ContentFinderCondition>().GetRowOrDefault(row.Location.RowId)?.Name.ExtractText() ?? ""),
+            _ => null,
+        }) is { Length: > 0 } name ? name : null;
+    }
 
     private int referenceRequested;
 
