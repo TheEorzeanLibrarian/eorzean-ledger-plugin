@@ -163,7 +163,10 @@ public partial class MainWindow
         ImGui.Separator();
         ImGui.TextUnformatted("Where");
         ImGui.TextWrapped(beast.Location ?? "Unknown");
-        if (beast.PlaceId is { } place && reference is { MapX: { } x, MapY: { } y })
+        var coords = reference is { MapX: { } rx, MapY: { } ry }
+            ? (rx, ry)
+            : BeastmasterSyncService.MapOverrides.TryGetValue(beast.Id, out var fallback) ? fallback : ((float, float)?)null;
+        if (beast.PlaceId is { } place && coords is var (x, y))
         {
             if (ImGui.SmallButton($"Map flag##beast{beast.Id}"))
                 FishingService.OpenPlaceMap(place, x, y);
