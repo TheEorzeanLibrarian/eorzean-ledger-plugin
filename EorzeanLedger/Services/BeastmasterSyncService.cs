@@ -45,6 +45,11 @@ public sealed class BeastmasterSyncService : IDisposable
         [33] = 34,
     };
 
+    public static readonly Dictionary<uint, (float X, float Y)> MapOverrides = new()
+    {
+        [33] = (9f, 21f),
+    };
+
     public BeastmasterSyncService(ApiClient apiClient)
     {
         this.apiClient = apiClient;
